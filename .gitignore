@@ -1,8 +1,10 @@
-bin/
-obj/
+**/.vs/
+
+**/bin/
+**/obj/
+
 *.user
 *.suo
-.vs/
 *.log
 
 appsettings.Development.json
@@ -18,6 +20,7 @@ appsettings.Production.json
 
 node_modules/
 dist/
+
 .env
 .env.local
 .env.development.local
@@ -31,5 +34,4 @@ Thumbs.db
 *.bak
 
 .idea/
-
 .vscode/
