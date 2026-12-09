@@ -74,7 +74,7 @@ CheckIn is a web app where employees record their daily work location (Office, H
 ## Prerequisites
 
 - [.NET 10 SDK](https://dotnet.microsoft.com/download)
-- [Node.js](https://nodejs.org/) 20.19 or newer (required by Vite 7)
+- [Node.js](https://nodejs.org/) 20.19 or newer to run the app (Vite 7), 22.12 or newer to run the frontend tests (Vitest 5)
 - SQL Server LocalDB (included with Visual Studio) or another SQL Server instance
 - The EF Core CLI: `dotnet tool install --global dotnet-ef`
 
@@ -146,7 +146,7 @@ npm run lint
 npm run test:e2e                                 # browser tests, needs LocalDB and a one-time `npx playwright install chromium`
 ```
 
-366 automated tests cover the services, the seed data, the API with authentication and roles, the React components and pages, and the main flows in a real browser: 105 backend, 225 frontend and 36 end-to-end tests, 18 of them automated accessibility checks in German and English (axe, WCAG 2.1 AA). GitHub Actions runs the backend and frontend tests on every push and pull request. Results and screenshots are in [tests.md](tests.md).
+367 automated tests cover the services, the seed data, the API with authentication and roles, the React components and pages, and the main flows in a real browser: 105 backend, 226 frontend and 36 end-to-end tests, 18 of them automated accessibility checks in German and English (axe, WCAG 2.1 AA). GitHub Actions runs the backend and frontend tests on every push and pull request. Results and screenshots are in [tests.md](tests.md).
 
 ## Documentation
 

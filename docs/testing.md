@@ -7,7 +7,7 @@ How to run, write and debug the tests of CheckIn. Which tests exist and how the 
 | For | You need |
 |-----|----------|
 | Backend tests | [.NET 10 SDK](https://dotnet.microsoft.com/download) |
-| Frontend tests | [Node.js](https://nodejs.org/) 20.19 or newer, then `npm install` in `frontend` |
+| Frontend tests | [Node.js](https://nodejs.org/) 22.12 or newer (required by Vitest 5), then `npm install` in `frontend` |
 | End-to-end and accessibility tests | additionally SQL Server LocalDB, the file `backend/appsettings.Development.json` (see the [README](../README.md#quick-start)), applied migrations (`dotnet ef database update`) and, once, `npx playwright install chromium` |
 
 The end-to-end tests need the ports **7005** (API) and **5176** (frontend) to be free. If something else is listening there, the start fails with an error instead of testing a foreign app.
@@ -46,11 +46,11 @@ Before a pull request, run at least the tests of the part you changed. If you ch
 
 ![Backend tests](screenshots/tests-backend.png)
 
-**Frontend** (225 tests)
+**Frontend** (226 tests)
 
 ![Frontend tests](screenshots/tests-frontend.png)
 
-**Frontend coverage** (90 % of statements, 93 % of branches)
+**Frontend coverage** (90 % of statements, 84 % of branches)
 
 ![Frontend coverage](screenshots/tests-frontend-coverage.png)
 

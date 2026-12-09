@@ -4,7 +4,7 @@ Thanks for helping with CheckIn. This is a small demo project, so the process is
 
 ## Set up
 
-Follow the [Quick start](README.md#quick-start) in the README. You need the .NET 10 SDK, Node.js 20.19 or newer and SQL Server LocalDB.
+Follow the [Quick start](README.md#quick-start) in the README. You need the .NET 10 SDK, Node.js 20.19 or newer (22.12 or newer to run the frontend tests) and SQL Server LocalDB.
 
 ## Before you open a pull request
 
