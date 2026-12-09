@@ -2,7 +2,7 @@
 
 Wie man Tests ausführt, schreibt und Fehler findet, steht in [docs/testing.md](docs/testing.md).
 
-CheckIn hat automatisierte Tests für Backend, Frontend und den Browser: **105 Backend-Tests**, **225 Frontend-Tests** und **36 End-to-End-Tests** (zusammen 366), alle grün.
+CheckIn hat automatisierte Tests für Backend, Frontend und den Browser: **105 Backend-Tests**, **226 Frontend-Tests** und **36 End-to-End-Tests** (zusammen 367), alle grün.
 
 Zuletzt ausgeführt auf dem Branch `chore/ci-and-e2e` mit .NET 10 (ASP.NET Core und EF Core 10.0.15, SQL Server LocalDB für die Migrationsprüfung).
 
@@ -10,7 +10,7 @@ Zuletzt ausgeführt auf dem Branch `chore/ci-and-e2e` mit .NET 10 (ASP.NET Core 
 |---------|----------|-------|-----|
 | Backend, Unit | xUnit, EF Core InMemory, echter `UserManager` | 54 | `backend.Tests/Unit` |
 | Backend, Integration | xUnit, `WebApplicationFactory` (komplette API im Speicher) | 51 | `backend.Tests/Integration` |
-| Frontend | Vitest, React Testing Library, jsdom | 225 | `frontend/src/__tests__` |
+| Frontend | Vitest, React Testing Library, jsdom | 226 | `frontend/src/__tests__` |
 | End-to-End | Playwright (Chromium) gegen die echte App | 18 | `frontend/e2e` (außer `a11y.spec.js`) |
 | Barrierefreiheit | axe-core über Playwright, WCAG 2.1 A und AA | 18 | `frontend/e2e/a11y.spec.js` |
 
@@ -48,7 +48,7 @@ Zusätzlich zu den Tests habe ich nach dem Upgrade geprüft, dass `dotnet ef mig
 
 ![Frontend-Tests](docs/screenshots/tests-frontend.png)
 
-**Frontend, Abdeckung** (90 % der Anweisungen, 93 % der Verzweigungen)
+**Frontend, Abdeckung** (90 % der Anweisungen, 84 % der Verzweigungen)
 
 ![Frontend-Abdeckung](docs/screenshots/tests-frontend-coverage.png)
 
@@ -81,7 +81,7 @@ Die Integrationstests starten die echte API mit Authentifizierung und Rollen, ab
 | `api/api.test.js` | 11 | Bearer-Header, Token nur im Speicher, 401 mit Refresh und Wiederholung, Forced-Logout |
 | `components/*` | 65 | Karten, Footer, Perioden-Leiste, Navigation je Rolle, Benutzer-Icon (Menü, Escape, Klick daneben), Ziel-Meter, Wochenraster, Heatmap, Leerzustände, Layout, CSV-Export |
 | `routes/ProtectedRoute.test.jsx` | 6 | Weiterleitung auf `/login` und bei falscher Rolle |
-| `pages/*` | 78 | Verwalten, Check-in-Seite, Login, Impressum, Datenschutz, Auth-Kontext, Admin- und Mitarbeiter-Dashboard |
+| `pages/*` | 79 | Verwalten, Check-in-Seite, Login (auch das Logo), Impressum, Datenschutz, Auth-Kontext, Admin- und Mitarbeiter-Dashboard |
 | `i18n/i18n.test.js` | 20 | Deutsche und englische Wörterbücher haben dieselben Schlüssel und Platzhalter, Übersetzen mit Platzhaltern, Prozentformat je Sprache, Rückfall auf Deutsch, Beschriftungen aus dem Backend (Wochentage, Monate, Abteilungen), gespeicherte Sprache auch bei gesperrtem Speicher |
 | `i18n/Language.test.jsx` | 23 | Sprachschalter (Standard Deutsch, Wechsel in beide Richtungen, Speichern, Wiederherstellen, `lang`-Attribut) und die englische Oberfläche: Navigation, Rollen, Zeiträume, Diagramme, Impressum und Datenschutzerklärung |
 

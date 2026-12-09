@@ -8,6 +8,8 @@ export default defineConfig({
     globals: true,
     setupFiles: './src/test/setup.js',
     css: false,
+    // Vitest 5 zeigt ohne TTY nur noch die Zusammenfassung; 'default' listet jede Testdatei wie bisher
+    reporters: ['default'],
     include: ['src/__tests__/**/*.test.{js,jsx}'],
     coverage: {
       provider: 'v8',
