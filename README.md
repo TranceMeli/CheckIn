@@ -1,5 +1,6 @@
 # CheckIn
 
+![CI](https://img.shields.io/github/actions/workflow/status/TranceMeli/CheckIn/ci.yml?branch=main&style=for-the-badge&label=CI)
 ![Version](https://img.shields.io/badge/version-3.0-0D9488?style=for-the-badge)
 ![ASP.NET Core](https://img.shields.io/badge/ASP.NET_Core-10.0-512BD4?style=for-the-badge&logo=dotnet)
 ![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react)
@@ -144,9 +145,20 @@ cd frontend
 npm test                                         # frontend
 npm run lint
 npm run test:e2e                                 # browser tests, needs LocalDB and a one-time `npx playwright install chromium`
+npm run test:report                              # all tests plus an Allure report and a dashboard in allure-report/
 ```
 
-367 automated tests cover the services, the seed data, the API with authentication and roles, the React components and pages, and the main flows in a real browser: 105 backend, 226 frontend and 36 end-to-end tests, 18 of them automated accessibility checks in German and English (axe, WCAG 2.1 AA). GitHub Actions runs the backend and frontend tests on every push and pull request. Results and screenshots are in [tests.md](tests.md).
+376 automated tests cover the services, the seed data, the API with authentication and roles, the React components and pages, and the main flows in a real browser: 113 backend, 227 frontend and 36 end-to-end tests, 18 of them automated accessibility checks in German and English (axe, WCAG 2.1 AA). GitHub Actions runs all of them on every push and pull request, the browser tests against a SQL Server container. Results and screenshots are in [tests.md](tests.md).
+
+### What the tests caught
+
+- Demo check-ins dated in the future counted as the "latest check-in", so the check-in page looked as if the user had already checked in.
+- The session restore at app start ended in a forced logout and a redirect to `/login`, which made the imprint and the privacy policy unreachable without signing in.
+- The imprint and the admin account named different people.
+- axe found low colour contrast, selects without a name, a week grid without table rows, scrollable tables that the keyboard could not reach and a language switch whose accessible name did not contain its visible text.
+- The dependency scan found critical findings in the test tooling (`vitest`, `cross-spawn`) and `dompurify`.
+
+Regression tests also guard that the access token identifies the user by id (not by name or e-mail) and that employee endpoints never return other people's data.
 
 ## Documentation
 
@@ -161,7 +173,6 @@ npm run test:e2e                                 # browser tests, needs LocalDB 
 - There is no e-mail service: accounts come from the seed data, users cannot be invited by e-mail.
 - Demo accounts have fixed, well-known passwords. They are only created in the `Development` environment, so never run a production deployment as `Development`.
 - Demo data and all year filters are limited to 2026.
-- The browser tests (Playwright) run locally only: they need SQL Server LocalDB and are not part of the CI pipeline yet.
 - Accessibility is only checked automatically (axe). Keyboard and screen reader use have not been tested by hand.
 
 ## Contributing
