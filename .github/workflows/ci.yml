@@ -21,7 +21,19 @@ jobs:
         with:
           dotnet-version: 10.0.x
       # Die Tests nutzen EF InMemory, es wird keine SQL-Server-Instanz benötigt.
-      - run: dotnet test backend.Tests/backend.Tests.csproj --configuration Release
+      # Allure.Xunit liest den Ergebnisordner aus einer Konfigurationsdatei, deren Pfad in ALLURE_CONFIG steht.
+      - name: Tests
+        env:
+          ALLURE_CONFIG: ${{ runner.temp }}/allureConfig.json
+        run: |
+          echo '{"allure":{"directory":"${{ github.workspace }}/allure-results"}}' > "$ALLURE_CONFIG"
+          dotnet test backend.Tests/backend.Tests.csproj --configuration Release
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: allure-results-backend
+          path: allure-results/
+          if-no-files-found: ignore
 
   frontend:
     name: Frontend (Lint, Tests, Build)
@@ -38,14 +50,176 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: npm test
+      - name: Tests (mit Abdeckung)
+        env:
+          ALLURE_RESULTS_DIR: ${{ github.workspace }}/allure-results
+        run: npx vitest run --coverage
       - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: allure-results-frontend
+          path: allure-results/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: coverage-frontend
+          path: frontend/coverage/coverage-summary.json
+          if-no-files-found: ignore
+
+  e2e:
+    name: End-to-End (Playwright, SQL Server)
+    runs-on: ubuntu-latest
+    # Die Browser-Tests sind langsam: erst starten, wenn Backend und Frontend grün sind.
+    needs: [backend, frontend]
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: CI-PASSWORT-ENTFERNT
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P $MSSQL_SA_PASSWORD -Q 'SELECT 1' || exit 1"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      # Wegwerf-Datenbank im Service-Container und ein Schlüssel nur für die CI, keine echten Geheimnisse
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: https://localhost:7005;http://localhost:5189
+      ConnectionStrings__DefaultConnection: Server=localhost,1433;Database=CheckInDev;User Id=sa;Password=CI-PASSWORT-ENTFERNT;TrustServerCertificate=True
+      Jwt__Key: SCHLUESSEL-ENTFERNT
+      Jwt__Issuer: CheckInAPI
+      Jwt__Audience: CheckInUsers
+      Jwt__ExpiresInMinutes: "15"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Datenbank anlegen
+        run: |
+          dotnet tool install --global dotnet-ef --version "10.*"
+          dotnet ef database update --project backend
+      # Die API läuft über HTTPS, dafür braucht Kestrel unter Linux ein Entwicklungszertifikat
+      - run: dotnet dev-certs https
+      - name: Abhängigkeiten und Browser installieren
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Browser-Tests
+        working-directory: frontend
+        env:
+          ALLURE_RESULTS_DIR: ${{ github.workspace }}/allure-results
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: allure-results-browser
+          path: allure-results/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+          if-no-files-found: ignore
+
+  report:
+    name: Test report and dashboard
+    runs-on: ubuntu-latest
+    needs: [backend, frontend, e2e]
+    # Auch bei fehlgeschlagenen Tests bauen: Dort braucht man den Bericht am meisten
+    if: ${{ !cancelled() }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Abhängigkeiten installieren
+        working-directory: frontend
+        run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: allure-results-*
+          path: allure-results
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: coverage-frontend
+          path: frontend/coverage
+      # Die Historie (frühere Läufe für die Verlaufsdiagramme) wird zwischen den Läufen im Cache weitergereicht
+      - uses: actions/cache@v4
+        with:
+          path: allure-history.jsonl
+          key: allure-history-${{ github.run_id }}
+          restore-keys: allure-history-
+      - name: Bericht und Dashboard bauen
+        working-directory: frontend
+        run: node scripts/allure-report.mjs --report-only
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: allure-report/
+      - name: Hinweis in der Zusammenfassung
+        run: |
+          echo "### Test report" >> "$GITHUB_STEP_SUMMARY"
+          echo "Download the artifact **test-report** and open \`checkin-dashboard.html\` (dashboard) or serve the folder with \`npx allure open <folder>\` (Allure report)." >> "$GITHUB_STEP_SUMMARY"
+
+  # Veröffentlichung auf GitHub Pages: nur auf main und nur, wenn die Repository-Variable PUBLISH_REPORT
+  # auf "true" steht (Settings > Secrets and variables > Actions > Variables) und Pages auf "GitHub Actions" gestellt ist.
+  publish-report:
+    name: Publish report (GitHub Pages)
+    needs: report
+    if: ${{ !cancelled() && needs.report.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PUBLISH_REPORT == 'true' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-report
+          path: site/report
+      # Die Startseite der Veröffentlichung ist das CheckIn-Dashboard, der Allure-Bericht liegt daneben
+      - name: Startseite anlegen
+        run: |
+          printf '<!doctype html><html lang="en"><meta charset="utf-8"><title>CheckIn test report</title><meta http-equiv="refresh" content="0; url=report/checkin-dashboard.html"><a href="report/checkin-dashboard.html">CheckIn test dashboard</a></html>' > site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
 
   dependency-scan:
     name: Abhängigkeits-Scan
     runs-on: ubuntu-latest
-    # Meldet Funde, blockiert aber keine Pull Requests: Ein Teil der Funde liegt in Dev-Werkzeugen
-    # (Vite, Vitest), deren Behebung ein Major-Update erfordert.
+    # Meldet Funde, blockiert aber keine Pull Requests: Ein neuer Fund in einem Dev-Werkzeug soll nicht
+    # jeden Pull Request rot färben. Der Job zeigt trotzdem, dass etwas zu tun ist.
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4

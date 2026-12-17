@@ -2,15 +2,15 @@
 
 Wie man Tests ausführt, schreibt und Fehler findet, steht in [docs/testing.md](docs/testing.md).
 
-CheckIn hat automatisierte Tests für Backend, Frontend und den Browser: **105 Backend-Tests**, **226 Frontend-Tests** und **36 End-to-End-Tests** (zusammen 367), alle grün.
+CheckIn hat automatisierte Tests für Backend, Frontend und den Browser: **113 Backend-Tests**, **227 Frontend-Tests** und **36 End-to-End-Tests** (zusammen 376), alle grün.
 
-Zuletzt ausgeführt auf dem Branch `chore/ci-and-e2e` mit .NET 10 (ASP.NET Core und EF Core 10.0.15, SQL Server LocalDB für die Migrationsprüfung).
+Zuletzt ausgeführt mit .NET 10 (ASP.NET Core und EF Core 10.0.16, SQL Server LocalDB für die Migrationsprüfung).
 
 | Bereich | Werkzeug | Tests | Ort |
 |---------|----------|-------|-----|
 | Backend, Unit | xUnit, EF Core InMemory, echter `UserManager` | 54 | `backend.Tests/Unit` |
-| Backend, Integration | xUnit, `WebApplicationFactory` (komplette API im Speicher) | 51 | `backend.Tests/Integration` |
-| Frontend | Vitest, React Testing Library, jsdom | 226 | `frontend/src/__tests__` |
+| Backend, Integration | xUnit, `WebApplicationFactory` (komplette API im Speicher) | 59 | `backend.Tests/Integration` |
+| Frontend | Vitest, React Testing Library, jsdom | 227 | `frontend/src/__tests__` |
 | End-to-End | Playwright (Chromium) gegen die echte App | 18 | `frontend/e2e` (außer `a11y.spec.js`) |
 | Barrierefreiheit | axe-core über Playwright, WCAG 2.1 A und AA | 18 | `frontend/e2e/a11y.spec.js` |
 
@@ -32,7 +32,7 @@ npm run test:e2e
 
 Die E2E-Tests starten API und Frontend selbst (`dotnet run` und Vite auf Port 5176) und brauchen daher LocalDB, die Datei `backend/appsettings.Development.json` und die Seed-Daten. Die Ports 7005 (API) und 5176 müssen frei sein. Die Demo-Konten kommen aus den Seed-Daten.
 
-Bei jedem Push und Pull Request führt GitHub Actions (`.github/workflows/ci.yml`) die Backend-Tests, Lint, Frontend-Tests und den Build aus. Die E2E-Tests laufen dort noch nicht, sie brauchen einen SQL Server. Ein wöchentlicher Scan prüft NuGet- und npm-Pakete auf bekannte Schwachstellen.
+Bei jedem Push und Pull Request führt GitHub Actions (`.github/workflows/ci.yml`) die Backend-Tests, Lint, Frontend-Tests und den Build aus. Danach laufen die E2E-Tests gegen einen SQL-Server-Container (Job `e2e`). Ein weiterer Job sammelt alle Ergebnisse und legt Allure-Bericht und Test-Dashboard als Artefakt `test-report` am Lauf ab. Optional, nur auf `main` und mit der Repository-Variable `PUBLISH_REPORT=true`, veröffentlicht er beides auf GitHub Pages (Einrichtung in `docs/testing.md`). Ein wöchentlicher Scan prüft NuGet- und npm-Pakete auf bekannte Schwachstellen.
 
 Backend und Testprojekt laufen auf .NET 10 (`net10.0`). Das Testprojekt braucht dafür das SDK 10.
 
@@ -48,9 +48,17 @@ Zusätzlich zu den Tests habe ich nach dem Upgrade geprüft, dass `dotnet ef mig
 
 ![Frontend-Tests](docs/screenshots/tests-frontend.png)
 
-**Frontend, Abdeckung** (90 % der Anweisungen, 84 % der Verzweigungen)
+**Frontend, Abdeckung** (91 % der Anweisungen, 84 % der Verzweigungen)
 
 ![Frontend-Abdeckung](docs/screenshots/tests-frontend-coverage.png)
+
+**Allure-Bericht** (`npm run test:report`: alle 376 Tests in einer Ansicht)
+
+![Allure-Bericht](docs/screenshots/allure-report.png)
+
+**Eigenes Test-Dashboard** (`allure-report/checkin-dashboard.html`: Kennzahlen, Pyramide, Verlauf der Tests und der Dauer je Lauf, langsamste Tests, Abdeckung, Barrierefreiheit und Sicherheits-Scan, bei Fehlern mit den Meldungen oben)
+
+![CheckIn Test-Dashboard](docs/screenshots/test-dashboard.png)
 
 **End-to-End und Barrierefreiheit** (36 Tests)
 
@@ -68,7 +76,8 @@ Die Integrationstests starten die echte API mit Authentifizierung und Rollen, ab
 | `UserServiceTests` | 11 | Nachtragen, Konflikt, Überschreiben, unbekannte Person, Mitarbeiterliste ohne Admins, Export |
 | `CheckInServiceTests` | 11 | Einchecken, kein Doppeleintrag, Zukunftseinträge werden ignoriert, Statistik |
 | `SeedDataTests` | 11 | Rollen und Admin, neue Abteilungsnamen, alle Werktage 2026, idempotent, deterministisch |
-| `AuthApiTests` | 16 | Login, HttpOnly-Cookie, Refresh-Rotation, Wiederverwendung, Logout, 401 ohne Token |
+| `AuthApiTests` | 20 | Login, HttpOnly-Cookie, Refresh-Rotation, Wiederverwendung, Logout, 401 ohne Token, Inhalt des Tokens (Benutzer-ID statt Name, Rolle, Lebensdauer) |
+| `ExportApiTests` | 4 | 401 ohne Token, 403 für Mitarbeiter, Zeilen und Filter (Monat, Abteilung), leere Liste |
 | `DashboardApiTests` | 14 | 401/403, Form der Antworten, Mitarbeiter sehen nur eigene Daten (keine Rangliste, keine fremden Namen) |
 | `AdminCheckInApiTests` | 13 | POST, 409 mit bestehendem Status, PUT, Zukunft 400, unbekannt 404, Mitarbeiter 403 |
 | `EmployeeApiTests` | 8 | Einchecken, zweiter Check-in ändert nichts, Zukunftseinträge verstecken heute nicht, eigene Statistik |
@@ -79,7 +88,7 @@ Die Integrationstests starten die echte API mit Authentifizierung und Rollen, ab
 |-------|-------|-------|
 | `utils/zeitraum.test.js` | 22 | Wochen, Monate, Quartale, ISO-Woche (2026 hat 53), Jahresgrenzen |
 | `api/api.test.js` | 11 | Bearer-Header, Token nur im Speicher, 401 mit Refresh und Wiederholung, Forced-Logout |
-| `components/*` | 65 | Karten, Footer, Perioden-Leiste, Navigation je Rolle, Benutzer-Icon (Menü, Escape, Klick daneben), Ziel-Meter, Wochenraster, Heatmap, Leerzustände, Layout, CSV-Export |
+| `components/*` | 66 | Karten, Footer, Perioden-Leiste, Navigation je Rolle, Benutzer-Icon (Menü, Escape, Klick daneben), Ziel-Meter, Wochenraster, Heatmap, Leerzustände, Layout, CSV- und PDF-Export |
 | `routes/ProtectedRoute.test.jsx` | 6 | Weiterleitung auf `/login` und bei falscher Rolle |
 | `pages/*` | 79 | Verwalten, Check-in-Seite, Login (auch das Logo), Impressum, Datenschutz, Auth-Kontext, Admin- und Mitarbeiter-Dashboard |
 | `i18n/i18n.test.js` | 20 | Deutsche und englische Wörterbücher haben dieselben Schlüssel und Platzhalter, Übersetzen mit Platzhaltern, Prozentformat je Sprache, Rückfall auf Deutsch, Beschriftungen aus dem Backend (Wochentage, Monate, Abteilungen), gespeicherte Sprache auch bei gesperrtem Speicher |

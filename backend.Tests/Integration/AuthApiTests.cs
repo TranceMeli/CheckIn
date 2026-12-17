@@ -1,3 +1,4 @@
+using System.IdentityModel.Tokens.Jwt;
 using System.Net;
 using System.Net.Http.Json;
 using backend.Tests.Support;
@@ -206,5 +207,55 @@ public class AuthApiTests : IClassFixture<ApiFactory>
         var response = await client.GetAsync("/api/User/mitarbeiter");
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    // ---------- Inhalt des Access-Tokens ----------
+
+    private async Task<(JwtSecurityToken Jwt, string UserId, string Email)> LoginAndReadTokenAsync(string role = "Mitarbeiter")
+    {
+        var email = NewEmail();
+        var user = await _factory.CreateUserAsync(email, role);
+        var client = _factory.CreateApiClient();
+        var response = await client.PostAsJsonAsync("/api/Auth/login", new { email, password = ApiFactory.Password });
+        var token = (await response.ReadJsonAsync()).GetProperty("accessToken").GetString()!;
+        return (new JwtSecurityTokenHandler().ReadJwtToken(token), user.Id, email);
+    }
+
+    // Im JWT steht der Claim je nach Handler kurz ("nameid", "role") oder als lange URI
+    private static string? ClaimValue(JwtSecurityToken jwt, string kurz, string lang) =>
+        jwt.Claims.FirstOrDefault(c => c.Type == kurz || c.Type == lang)?.Value;
+
+    [Fact]
+    public async Task The_access_token_identifies_the_user_by_id_not_by_name()
+    {
+        // Regression: Die Controller lesen die Benutzer-ID aus diesem Claim. Stünde dort der Name oder die
+        // E-Mail-Adresse, fände der Check-in keinen Benutzer und jeder Mitarbeiter-Endpunkt schlüge fehl.
+        var (jwt, userId, email) = await LoginAndReadTokenAsync();
+
+        var id = ClaimValue(jwt, "nameid", System.Security.Claims.ClaimTypes.NameIdentifier);
+
+        Assert.Equal(userId, id);
+        Assert.NotEqual(email, id);
+    }
+
+    [Theory]
+    [InlineData("Admin")]
+    [InlineData("Mitarbeiter")]
+    public async Task The_access_token_carries_the_role(string role)
+    {
+        var (jwt, _, _) = await LoginAndReadTokenAsync(role);
+
+        Assert.Equal(role, ClaimValue(jwt, "role", System.Security.Claims.ClaimTypes.Role));
+    }
+
+    [Fact]
+    public async Task The_access_token_expires_after_the_configured_lifetime()
+    {
+        var (jwt, _, _) = await LoginAndReadTokenAsync();
+
+        var lebensdauer = jwt.ValidTo - DateTime.UtcNow;
+
+        // ApiFactory setzt Jwt:ExpiresInMinutes auf 15
+        Assert.InRange(lebensdauer.TotalMinutes, 14, 15.1);
     }
 }

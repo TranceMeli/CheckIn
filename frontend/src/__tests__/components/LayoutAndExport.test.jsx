@@ -4,9 +4,14 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import MainLayout from '../../layout/MainLayout'
 import ExportTable from '../../components/ExportTable'
+import jsPDF from 'jspdf'
+import autoTable from 'jspdf-autotable'
 import { useAuth } from '../../contexts/AuthContext'
 
-const { api } = vi.hoisted(() => ({ api: { get: vi.fn() } }))
+const { api, pdf } = vi.hoisted(() => ({
+  api: { get: vi.fn() },
+  pdf: { setFontSize: vi.fn(), text: vi.fn(), save: vi.fn() },
+}))
 
 vi.mock('../../contexts/AuthContext', () => ({ useAuth: vi.fn() }))
 vi.mock('../../api/api', () => ({ api }))
@@ -16,6 +21,9 @@ vi.mock('jspdf-autotable', () => ({ default: vi.fn() }))
 beforeEach(() => {
   useAuth.mockReset()
   api.get.mockReset()
+  Object.values(pdf).forEach(fn => fn.mockClear())
+  jsPDF.mockImplementation(function () { return pdf })
+  autoTable.mockClear()
 })
 
 describe('MainLayout', () => {
@@ -153,5 +161,23 @@ describe('ExportTable', () => {
     expect(zeilen[0]).toBe('Datum;Vorname;Nachname;Status;Abteilung')
     expect(zeilen[1]).toBe('02.11.2026;Anna;Adler;Office;Administration')
     expect(zeilen).toHaveLength(3)
+  })
+
+  it('creates a PDF with a title, the header row and the rows', async () => {
+    mockApi()
+    render(<ExportTable />)
+    await screen.findByText('Anna')
+
+    await userEvent.click(screen.getByRole('button', { name: 'PDF herunterladen' }))
+
+    expect(pdf.text).toHaveBeenCalledWith(expect.stringMatching(/^CheckIn Export – \p{L}+ 2026$/u), 14, 16)
+    expect(autoTable).toHaveBeenCalledWith(pdf, expect.objectContaining({
+      head: [['Datum', 'Vorname', 'Nachname', 'Status', 'Abteilung']],
+      body: [
+        ['02.11.2026', 'Anna', 'Adler', 'Office', 'Administration'],
+        ['03.11.2026', 'Lukas', 'Müller', 'HomeOffice', 'Softwareentwicklung'],
+      ],
+    }))
+    expect(pdf.save).toHaveBeenCalledWith(expect.stringMatching(/^checkin-export-2026-\d+\.pdf$/))
   })
 })
