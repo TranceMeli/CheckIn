@@ -1,6 +1,7 @@
 # CheckIn
 
 ![CI](https://img.shields.io/github/actions/workflow/status/TranceMeli/CheckIn/ci.yml?branch=main&style=for-the-badge&label=CI)
+[![Test dashboard](https://img.shields.io/badge/Test_dashboard-live-0D9488?style=for-the-badge)](https://trancemeli.github.io/CheckIn/)
 ![Version](https://img.shields.io/badge/version-3.0-0D9488?style=for-the-badge)
 ![ASP.NET Core](https://img.shields.io/badge/ASP.NET_Core-10.0-512BD4?style=for-the-badge&logo=dotnet)
 ![React](https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react)
@@ -148,7 +149,7 @@ npm run test:e2e                                 # browser tests, needs LocalDB 
 npm run test:report                              # all tests plus an Allure report and a dashboard in allure-report/
 ```
 
-376 automated tests cover the services, the seed data, the API with authentication and roles, the React components and pages, and the main flows in a real browser: 113 backend, 227 frontend and 36 end-to-end tests, 18 of them automated accessibility checks in German and English (axe, WCAG 2.1 AA). GitHub Actions runs all of them on every push and pull request, the browser tests against a SQL Server container. Results and screenshots are in [tests.md](tests.md).
+376 automated tests cover the services, the seed data, the API with authentication and roles, the React components and pages, and the main flows in a real browser: 113 backend, 227 frontend and 36 end-to-end tests, 18 of them automated accessibility checks in German and English (axe, WCAG 2.1 AA). GitHub Actions runs all of them on every push and pull request, the browser tests against a SQL Server container. Results and screenshots are in [tests.md](tests.md). The latest run of the main branch is published as a [live test dashboard](https://trancemeli.github.io/CheckIn/) with all tests, the coverage per file and the history of runs.
 
 ### What the tests caught
 
@@ -167,6 +168,7 @@ Regression tests also guard that the access token identifies the user by id (not
 - [Dashboard and charts](docs/dashboard.md)
 - [Privacy (GDPR)](docs/privacy.md)
 - [Testing guide](docs/testing.md): running, writing and debugging tests, CI
+- [Live test dashboard](https://trancemeli.github.io/CheckIn/): results, coverage and history of the latest CI run
 
 ## Known limitations
 
