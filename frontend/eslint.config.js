@@ -28,7 +28,7 @@ export default defineConfig([
   },
   {
     // Konfiguration und E2E-Tests laufen in Node, nicht im Browser.
-    files: ['playwright.config.js', 'e2e/**/*.js'],
+    files: ['playwright.config.js', 'vite.config.js', 'e2e/**/*.js'],
     languageOptions: { globals: globals.node },
   },
   {
