@@ -10,7 +10,12 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // Allure-Ergebnisse nur auf Wunsch (npm run test:report setzt ALLURE_RESULTS_DIR)
+  reporter: [
+    ['list'],
+    ...(process.env.CI ? [['html', { open: 'never' }]] : []),
+    ...(process.env.ALLURE_RESULTS_DIR ? [['allure-playwright', { resultsDir: process.env.ALLURE_RESULTS_DIR }]] : []),
+  ],
   use: {
     baseURL: 'http://localhost:5176',
     // Die Entwicklungs-API nutzt das selbstsignierte dotnet-Zertifikat.
@@ -21,7 +26,11 @@ export default defineConfig({
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {
-      command: 'dotnet run --project ../backend --launch-profile https',
+      // Lokal startet das Launch-Profil "https". In der CI (Linux, ohne Browser) laufen Umgebung und Adressen
+      // über Umgebungsvariablen, siehe .github/workflows/ci.yml.
+      command: process.env.CI
+        ? 'dotnet run --project ../backend --no-launch-profile'
+        : 'dotnet run --project ../backend --launch-profile https',
       url: 'https://localhost:7005/swagger/index.html',
       ignoreHTTPSErrors: true,
       reuseExistingServer: !process.env.CI,

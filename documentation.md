@@ -215,9 +215,10 @@ dotnet run --launch-profile https
 dotnet test backend.Tests/backend.Tests.csproj
 
 # Frontend, in the frontend folder
-npm test              # 226 unit tests
+npm test              # 227 unit tests
 npm run lint
 npm run test:e2e      # 36 browser tests, needs LocalDB and the API configuration
+npm run test:report   # all tests plus an Allure report in allure-report/ (Node.js 22.18 or newer)
 ```
 
 The end-to-end tests start the API and the frontend themselves (on the ports 7005 and 5176) and need Chromium once: `npx playwright install chromium`. Details are in [Development](#development).
@@ -609,18 +610,19 @@ It is idempotent: it adds only what is missing.
 | Lint | `npm run lint` |
 | Frontend unit tests | `npm test`, `npm run test:watch`, `npm run test:coverage` |
 | Browser tests | `npm run test:e2e` |
+| Allure test report and the CheckIn test dashboard | `npm run test:report`, then `npx allure open ../allure-report` (in `frontend`); the dashboard is `allure-report/checkin-dashboard.html` |
 
 ### Tests at a glance
 
 | Area | Tool | Tests |
 |---|---|---|
 | Backend, unit | xUnit, EF Core InMemory | 54 |
-| Backend, integration | xUnit, `WebApplicationFactory` | 51 |
-| Frontend | Vitest, React Testing Library, jsdom | 226 |
+| Backend, integration | xUnit, `WebApplicationFactory` | 59 |
+| Frontend | Vitest, React Testing Library, jsdom | 227 |
 | End-to-end | Playwright (Chromium) against the real app | 18 |
 | Accessibility | axe-core via Playwright, WCAG 2.1 A and AA, German and English | 18 |
 
-Frontend coverage is about 90 % of the statements and 84 % of the branches.
+Frontend coverage is about 91 % of the statements and 84 % of the branches.
 
 ## Explanation: design decisions
 
@@ -654,7 +656,7 @@ The API returns data and status codes. Weekday, month and department labels in i
 
 ### Test strategy
 
-The tests follow the pyramid: many fast unit tests, fewer API integration tests that run the whole pipeline with authentication and roles against an in-memory database, and a few browser tests for the main flows. Browser tests also run axe-core against every page in both languages. Automatic checks find only part of the accessibility problems, keyboard and screen reader use still have to be checked by hand. GitHub Actions runs the backend tests, lint, frontend tests, build and a dependency scan on every push and pull request. The browser tests run locally only because they need SQL Server.
+The tests follow the pyramid: many fast unit tests, fewer API integration tests that run the whole pipeline with authentication and roles against an in-memory database, and a few browser tests for the main flows. Browser tests also run axe-core against every page in both languages. Automatic checks find only part of the accessibility problems, keyboard and screen reader use still have to be checked by hand. GitHub Actions runs the backend tests, lint, frontend tests, build, the browser tests (against a SQL Server service container) and a dependency scan on every push and pull request. A further job collects all results into the artifact `test-report` (Allure report and the CheckIn test dashboard) and can publish it on GitHub Pages when the repository variable `PUBLISH_REPORT` is `true`.
 
 ### Privacy by design
 

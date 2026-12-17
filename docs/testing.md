@@ -7,7 +7,7 @@ How to run, write and debug the tests of CheckIn. Which tests exist and how the 
 | For | You need |
 |-----|----------|
 | Backend tests | [.NET 10 SDK](https://dotnet.microsoft.com/download) |
-| Frontend tests | [Node.js](https://nodejs.org/) 22.12 or newer (required by Vitest 5), then `npm install` in `frontend` |
+| Frontend tests | [Node.js](https://nodejs.org/) 22.12 or newer (required by Vitest 5), then `npm install` in `frontend`. The Allure report needs 22.18 or newer |
 | End-to-end and accessibility tests | additionally SQL Server LocalDB, the file `backend/appsettings.Development.json` (see the [README](../README.md#quick-start)), applied migrations (`dotnet ef database update`) and, once, `npx playwright install chromium` |
 
 The end-to-end tests need the ports **7005** (API) and **5176** (frontend) to be free. If something else is listening there, the start fails with an error instead of testing a foreign app.
@@ -26,6 +26,7 @@ npm run test:watch        # re-run on every change
 npm run test:coverage     # with coverage report (frontend/coverage)
 npm run lint              # static analysis
 npm run test:e2e          # browser tests, starts the API and the frontend itself
+npm run test:report       # all of the above plus an Allure report, see below
 ```
 
 Run a subset:
@@ -42,15 +43,15 @@ Before a pull request, run at least the tests of the part you changed. If you ch
 
 ### What a run looks like
 
-**Backend** (105 tests)
+**Backend** (113 tests)
 
 ![Backend tests](screenshots/tests-backend.png)
 
-**Frontend** (226 tests)
+**Frontend** (227 tests)
 
 ![Frontend tests](screenshots/tests-frontend.png)
 
-**Frontend coverage** (90 % of statements, 84 % of branches)
+**Frontend coverage** (91 % of statements, 84 % of branches)
 
 ![Frontend coverage](screenshots/tests-frontend-coverage.png)
 
@@ -59,6 +60,30 @@ Before a pull request, run at least the tests of the part you changed. If you ch
 ![End-to-end tests](screenshots/tests-e2e.png)
 
 The images are rendered from the real console output of the runs. Test names are English. The few German words in quotes are UI texts the tests check, because the app itself is German.
+
+### Allure report
+
+`npm run test:report` (in `frontend`) runs the backend, frontend and browser tests one after another and builds an [Allure](https://allurereport.org/) report from all of them. Pass `-- --no-e2e` to skip the browser tests when LocalDB is not available, or `-- --report-only` to rebuild the report from the results of the last run.
+
+The result has two parts. The **test report** is Allure's own report with every test and its steps. The **CheckIn test dashboard** (`allure-report/checkin-dashboard.html`) is a single HTML file in the design of the app with the charts: pyramid, trend, slowest tests and quality. It links to the test report.
+
+![Allure report](screenshots/allure-report.png)
+
+![CheckIn test dashboard](screenshots/test-dashboard.png)
+
+```bash
+cd frontend
+npm run test:report                 # runs everything, writes ../allure-results and ../allure-report
+npx allure open ../allure-report    # serves the report (opening index.html from disk does not work)
+```
+
+- Each suite writes its results with its own adapter: `Allure.Xunit` (backend), `allure-vitest` and `allure-playwright`. The adapters are **off in normal runs**. The script switches them on through the environment variables `ALLURE_CONFIG` (backend, path to a generated JSON file with the result folder) and `ALLURE_RESULTS_DIR` (Vitest and Playwright).
+- The report (Allure 3, configured in `frontend/allurerc.mjs`) has one group per suite: *Backend (xUnit)*, *Frontend (Vitest)* and *Browser (Playwright)*. The suite is recognised by the `framework` label that each adapter sets.
+- The script adds the label `layer` (`unit`, `integration`, `e2e`) to every result. The CheckIn test dashboard uses it for the testing pyramid.
+- The CheckIn test dashboard (`frontend/scripts/test-dashboard.mjs`, also `npm run test:dashboard` on its own) reads the Allure results and the history and adds what Allure does not know: the frontend coverage (needs the `--coverage` run that `npm run test:report` does), the accessibility checks, `npm audit` and the NuGet vulnerability scan. It shows key figures, the testing pyramid, duration by suite, the trend over the last 15 runs (tests per run as stacked bars with the number of failed tests in red, and the duration per run as a line with its values, plus the change against the run before), the slowest tests and, when a test fails, the failure messages at the top. It has no external files or scripts, supports dark mode and passed an axe check in light, dark and phone layout. If `npm audit` or `dotnet` cannot run (for example offline), the entry shows *not available*.
+- **History:** every run appends one data point to `allure-history.jsonl` in the repository root (git-ignored). The trend charts of the dashboard need at least two runs. Delete the file to start a new history.
+- The report is built even when a suite fails, so you see the failure with its steps, attachments and Playwright traces. The script then exits with an error.
+- `allure-results/` and `allure-report/` are generated and git-ignored.
 
 ## Test types
 
@@ -193,11 +218,24 @@ The pipeline is in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). It
 |-----|-------|-------------------------|
 | Backend | `dotnet test` (Release, .NET 10) | yes |
 | Frontend | `npm ci`, `npm run lint`, `npm test`, `npm run build` (Node 22) | yes |
+| End-to-end | SQL Server service container, `dotnet ef database update`, Playwright (Chromium, German and English accessibility checks included). Runs after Backend and Frontend are green | yes |
+| Test report and dashboard | Collects the Allure results of the three jobs above (also when one of them failed), adds the frontend coverage and builds the Allure report and the CheckIn test dashboard. Uploads them as the artifact `test-report` | no |
+| Publish report | Puts the report on GitHub Pages. Only on `main` and only when the repository variable `PUBLISH_REPORT` is `true`, see below | no |
 | Dependency scan | `dotnet list package --vulnerable`, `npm audit --audit-level=high` | no (`continue-on-error`) |
 
-The scan does not block because part of the npm findings sit in test and build tools (Vitest, Vite) and can only be fixed with a major update.
+The scan does not block so that a new finding in a development tool does not turn every pull request red. The job still shows that something has to be updated.
 
-**Not in CI:** the e2e and accessibility tests. They need SQL Server and the configuration file with the JWT key. Run them locally with `npm run test:e2e`. CI would need a SQL Server container and a test configuration.
+**End-to-end job:** it starts a SQL Server 2022 container as a service, creates the schema with `dotnet ef database update` and lets Playwright start the API and the frontend. The API runs with `--no-launch-profile` and gets its settings (`ASPNETCORE_ENVIRONMENT`, `ASPNETCORE_URLS`, connection string, throw-away JWT key) from environment variables of the job, so no secrets are involved. On failure the Playwright report and the traces are attached to the run as the artifact `playwright-report`.
+
+**Report and dashboard in CI:** every run produces the artifact `test-report` (download it from the run page, then open `checkin-dashboard.html`, or serve the folder with `npx allure open <folder>`). The history for the trend charts is handed from run to run through the Actions cache (`allure-history.jsonl`). A cache entry that is not used for seven days is deleted, the weekly scheduled run keeps it alive. A pull request starts from the history of `main` but its own runs do not flow back.
+
+**Publishing the report as a web page (optional):** the job *Publish report* is off until you switch it on:
+
+1. In the repository settings under *Pages*, set the source to **GitHub Actions**.
+2. Under *Settings, Secrets and variables, Actions, Variables* add the variable `PUBLISH_REPORT` with the value `true`.
+3. The next run on `main` publishes the dashboard at `https://<owner>.github.io/<repo>/` (here `https://trancemeli.github.io/CheckIn/`). The Allure report is below `/report/`.
+
+GitHub Pages of a public repository are public. The report contains test names, durations, coverage and failure messages, but no secrets (the CI uses a throw-away JWT key and database).
 
 A red run: open the failed step in the *Actions* tab, the error is in the log. If you can reproduce it locally with the commands above, it is not a CI problem.
 
