@@ -56,7 +56,7 @@ Zusätzlich zu den Tests habe ich nach dem Upgrade geprüft, dass `dotnet ef mig
 
 ![Allure-Bericht](docs/screenshots/allure-report.png)
 
-**Eigenes Test-Dashboard** (`allure-report/checkin-dashboard.html`: Kennzahlen, Pyramide, Verlauf der Tests und der Dauer je Lauf, langsamste Tests, Abdeckung, Barrierefreiheit und Sicherheits-Scan, bei Fehlern mit den Meldungen oben)
+**Eigenes Test-Dashboard** (vier Seiten in `allure-report/`: Dashboard mit Kennzahlen, Pyramide, Verlauf, langsamsten Tests und Sicherheits-Scan, `checkin-tests.html` mit allen Tests zum Suchen, Filtern und Sortieren, `checkin-coverage.html` mit der Abdeckung je Datei und `checkin-runs.html` mit allen bisherigen Läufen; bei Fehlern stehen die Meldungen oben)
 
 ![CheckIn Test-Dashboard](docs/screenshots/test-dashboard.png)
 
