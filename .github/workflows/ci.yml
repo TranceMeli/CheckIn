@@ -108,6 +108,8 @@ jobs:
       - name: Datenbank anlegen
         run: |
           dotnet tool install --global dotnet-ef --version "10.*"
+          # dotnet ef stellt die Pakete nicht selbst wieder her, ohne Restore fehlt project.assets.json
+          dotnet restore backend/backend.csproj
           dotnet ef database update --project backend
       # Die API läuft über HTTPS, dafür braucht Kestrel unter Linux ein Entwicklungszertifikat
       - run: dotnet dev-certs https
