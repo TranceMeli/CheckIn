@@ -610,7 +610,7 @@ It is idempotent: it adds only what is missing.
 | Lint | `npm run lint` |
 | Frontend unit tests | `npm test`, `npm run test:watch`, `npm run test:coverage` |
 | Browser tests | `npm run test:e2e` |
-| Allure test report and the CheckIn test dashboard | `npm run test:report`, then `npx allure open ../allure-report` (in `frontend`); the dashboard is `allure-report/checkin-dashboard.html` |
+| Allure test report and the CheckIn test dashboard | `npm run test:report`, then `npx allure open ../allure-report` (in `frontend`); the dashboard has four pages in `allure-report/` (`checkin-dashboard.html`, `checkin-tests.html`, `checkin-coverage.html`, `checkin-runs.html`) |
 
 ### Tests at a glance
 

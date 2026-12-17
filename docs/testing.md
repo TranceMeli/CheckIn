@@ -65,11 +65,17 @@ The images are rendered from the real console output of the runs. Test names are
 
 `npm run test:report` (in `frontend`) runs the backend, frontend and browser tests one after another and builds an [Allure](https://allurereport.org/) report from all of them. Pass `-- --no-e2e` to skip the browser tests when LocalDB is not available, or `-- --report-only` to rebuild the report from the results of the last run.
 
-The result has two parts. The **test report** is Allure's own report with every test and its steps. The **CheckIn test dashboard** (`allure-report/checkin-dashboard.html`) is a single HTML file in the design of the app with the charts: pyramid, trend, slowest tests and quality. It links to the test report.
+The result has two parts. The **test report** is Allure's own report with every test, its steps, attachments and traces. The **CheckIn test dashboard** is made of four pages in the design of the app, each a single HTML file in `allure-report/`: `checkin-dashboard.html` (key figures and charts), `checkin-tests.html` (all tests), `checkin-coverage.html` (coverage by file) and `checkin-runs.html` (all recorded runs). They share one navigation and link to the test report.
 
 ![Allure report](screenshots/allure-report.png)
 
 ![CheckIn test dashboard](screenshots/test-dashboard.png)
+
+| | |
+|---|---|
+| ![Tests page](screenshots/test-dashboard-tests.png) | ![Coverage page](screenshots/test-dashboard-coverage.png) |
+
+![Runs page](screenshots/test-dashboard-runs.png)
 
 ```bash
 cd frontend
@@ -80,7 +86,12 @@ npx allure open ../allure-report    # serves the report (opening index.html from
 - Each suite writes its results with its own adapter: `Allure.Xunit` (backend), `allure-vitest` and `allure-playwright`. The adapters are **off in normal runs**. The script switches them on through the environment variables `ALLURE_CONFIG` (backend, path to a generated JSON file with the result folder) and `ALLURE_RESULTS_DIR` (Vitest and Playwright).
 - The report (Allure 3, configured in `frontend/allurerc.mjs`) has one group per suite: *Backend (xUnit)*, *Frontend (Vitest)* and *Browser (Playwright)*. The suite is recognised by the `framework` label that each adapter sets.
 - The script adds the label `layer` (`unit`, `integration`, `e2e`) to every result. The CheckIn test dashboard uses it for the testing pyramid.
-- The CheckIn test dashboard (`frontend/scripts/test-dashboard.mjs`, also `npm run test:dashboard` on its own) reads the Allure results and the history and adds what Allure does not know: the frontend coverage (needs the `--coverage` run that `npm run test:report` does), the accessibility checks, `npm audit` and the NuGet vulnerability scan. It shows key figures, the testing pyramid, duration by suite, the trend over the last 15 runs (tests per run as stacked bars with the number of failed tests in red, and the duration per run as a line with its values, plus the change against the run before), the slowest tests and, when a test fails, the failure messages at the top. It has no external files or scripts, supports dark mode and passed an axe check in light, dark and phone layout. If `npm audit` or `dotnet` cannot run (for example offline), the entry shows *not available*.
+- The pages of the CheckIn test dashboard are built by `frontend/scripts/test-dashboard.mjs` (also `npm run test:dashboard` on its own) from the Allure results and the history. The code is split into `scripts/dashboard/data.mjs` (reads the inputs), `layout.mjs` (header, navigation, styles) and `pages/*.mjs` (one file per page). They add what Allure does not know: the frontend coverage (needs the `--coverage` run that `npm run test:report` does), the accessibility checks, `npm audit` and the NuGet vulnerability scan. If `npm audit` or `dotnet` cannot run (for example offline), the entry shows *not available*.
+  - **Dashboard:** key figures, the testing pyramid, duration by suite, the trend of the last 15 runs (tests per run as stacked bars with the number of failed tests in red, duration per run as a line with its values, plus the change against the run before), the slowest tests and, when a test fails, the failure messages at the top.
+  - **Tests:** every test with status, suite, layer and time. Search, filter by suite, layer and status (*Failed*, *Slow* = 2 s or more) and sort by time. Failed tests come first and show their message.
+  - **Coverage:** totals, a summary by folder and a table of every file with statements, branches, functions and lines, sortable, with a filter for files below 80 %.
+  - **Runs:** every recorded run, newest first, with result, number of tests, duration per suite and the change against the run before (new and removed tests).
+  - The pages need no server and no external files. Search and sorting use a few lines of inline JavaScript, without it the full lists stay visible. They support dark mode and passed an axe check in light, dark and phone layout.
 - **History:** every run appends one data point to `allure-history.jsonl` in the repository root (git-ignored). The trend charts of the dashboard need at least two runs. Delete the file to start a new history.
 - The report is built even when a suite fails, so you see the failure with its steps, attachments and Playwright traces. The script then exits with an error.
 - `allure-results/` and `allure-report/` are generated and git-ignored.
