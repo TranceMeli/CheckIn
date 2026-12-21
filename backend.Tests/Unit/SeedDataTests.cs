@@ -10,11 +10,15 @@ public class SeedDataTests
     private static readonly string[] NeueAbteilungen =
         { "Administration", "Kundenservice", "Softwareentwicklung", "Vertrieb" };
 
+    // Zufällige Passwörter je Testlauf: Im Repository steht kein Passwort eines Demo-Kontos
+    private static readonly string AdminPw = SeedPasswords.Generate();
+    private static readonly string MitarbeiterPw = SeedPasswords.Generate();
+
     private static async Task<TestDb> SeededAsync()
     {
         var db = new TestDb();
-        await SeedData.SeedAdminAsync(db.Users, db.Roles);
-        await SeedData.SeedUsersAsync(db.Users);
+        await SeedData.SeedAdminAsync(db.Users, db.Roles, AdminPw);
+        await SeedData.SeedUsersAsync(db.Users, MitarbeiterPw);
         await SeedData.SeedCheckInsAsync(db.Context, db.Users);
         return db;
     }
@@ -32,7 +36,7 @@ public class SeedDataTests
     {
         using var db = new TestDb();
 
-        await SeedData.SeedAdminAsync(db.Users, db.Roles);
+        await SeedData.SeedAdminAsync(db.Users, db.Roles, AdminPw);
 
         Assert.True(await db.Roles.RoleExistsAsync("Admin"));
         Assert.True(await db.Roles.RoleExistsAsync("Mitarbeiter"));
@@ -68,10 +72,10 @@ public class SeedDataTests
     public async Task Seed_moves_existing_employees_to_the_new_department_names()
     {
         using var db = new TestDb();
-        await SeedData.SeedAdminAsync(db.Users, db.Roles);
+        await SeedData.SeedAdminAsync(db.Users, db.Roles, AdminPw);
         await db.AddUserAsync("l.mueller@checkin.de", "Lukas", "Müller", "Entwicklung");
 
-        await SeedData.SeedUsersAsync(db.Users);
+        await SeedData.SeedUsersAsync(db.Users, MitarbeiterPw);
 
         var lukas = await db.Users.FindByEmailAsync("l.mueller@checkin.de");
         Assert.Equal("Softwareentwicklung", lukas!.Abteilung);
@@ -125,8 +129,8 @@ public class SeedDataTests
         var vorher = await db.Context.CheckIns.CountAsync();
         var nutzerVorher = db.Users.Users.Count();
 
-        await SeedData.SeedAdminAsync(db.Users, db.Roles);
-        await SeedData.SeedUsersAsync(db.Users);
+        await SeedData.SeedAdminAsync(db.Users, db.Roles, AdminPw);
+        await SeedData.SeedUsersAsync(db.Users, MitarbeiterPw);
         await SeedData.SeedCheckInsAsync(db.Context, db.Users);
 
         Assert.Equal(vorher, await db.Context.CheckIns.CountAsync());
@@ -137,8 +141,8 @@ public class SeedDataTests
     public async Task Seed_fills_only_missing_days_and_keeps_existing_entries()
     {
         using var db = new TestDb();
-        await SeedData.SeedAdminAsync(db.Users, db.Roles);
-        await SeedData.SeedUsersAsync(db.Users);
+        await SeedData.SeedAdminAsync(db.Users, db.Roles, AdminPw);
+        await SeedData.SeedUsersAsync(db.Users, MitarbeiterPw);
         var lukas = (await db.Users.FindByEmailAsync("l.mueller@checkin.de"))!;
         await db.AddCheckInAsync(lukas, AttendanceStatus.Abwesend, new DateTime(2026, 3, 3, 7, 0, 0));
 
@@ -176,5 +180,64 @@ public class SeedDataTests
         Assert.Contains(AttendanceStatus.Office, stati);
         Assert.Contains(AttendanceStatus.HomeOffice, stati);
         Assert.Contains(AttendanceStatus.Abwesend, stati);
+    }
+
+    [Fact]
+    public async Task Seeded_accounts_use_exactly_the_passwords_that_were_passed_in()
+    {
+        using var db = await SeededAsync();
+
+        var admin = await db.Users.FindByEmailAsync("admin@checkin.de");
+        var mitarbeiter = await db.Users.FindByEmailAsync("l.mueller@checkin.de");
+
+        Assert.True(await db.Users.CheckPasswordAsync(admin!, AdminPw));
+        Assert.True(await db.Users.CheckPasswordAsync(mitarbeiter!, MitarbeiterPw));
+        Assert.False(await db.Users.CheckPasswordAsync(admin!, MitarbeiterPw));
+    }
+
+    [Theory]
+    [InlineData("admin@checkin.de")]
+    [InlineData("l.mueller@checkin.de")]
+    public async Task Seeded_accounts_do_not_accept_the_old_well_known_passwords(string email)
+    {
+        using var db = await SeededAsync();
+        var user = await db.Users.FindByEmailAsync(email);
+
+        foreach (var alt in new[] { "PASSWORT-ENTFERNT", "PASSWORT-ENTFERNT" })
+            Assert.False(await db.Users.CheckPasswordAsync(user!, alt));
+    }
+
+    [Fact]
+    public async Task Seeding_again_neither_reports_new_accounts_nor_changes_passwords()
+    {
+        using var db = await SeededAsync();
+
+        var adminNeu = await SeedData.SeedAdminAsync(db.Users, db.Roles, SeedPasswords.Generate());
+        var mitarbeiterNeu = await SeedData.SeedUsersAsync(db.Users, SeedPasswords.Generate());
+
+        Assert.False(adminNeu);
+        Assert.Equal(0, mitarbeiterNeu);
+        var admin = await db.Users.FindByEmailAsync("admin@checkin.de");
+        Assert.True(await db.Users.CheckPasswordAsync(admin!, AdminPw));
+    }
+
+    [Fact]
+    public async Task Seed_reports_the_number_of_created_accounts()
+    {
+        using var db = new TestDb();
+        Assert.True(await SeedData.SeedAdminAsync(db.Users, db.Roles, AdminPw));
+
+        Assert.Equal(8, await SeedData.SeedUsersAsync(db.Users, MitarbeiterPw));
+    }
+
+    [Fact]
+    public async Task A_password_that_breaks_the_rules_creates_no_admin()
+    {
+        using var db = new TestDb();
+
+        var angelegt = await SeedData.SeedAdminAsync(db.Users, db.Roles, "kurz");
+
+        Assert.False(angelegt);
+        Assert.Null(await db.Users.FindByEmailAsync("admin@checkin.de"));
     }
 }

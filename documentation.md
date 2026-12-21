@@ -131,12 +131,7 @@ VITE v7.x  ready in 700 ms
   ➜  Local:   http://localhost:5173/
 ```
 
-Open that address and sign in with a demo account:
-
-| Role | Email | Password |
-|---|---|---|
-| Admin | `admin@checkin.de` | `PASSWORT-ENTFERNT` |
-| Employee | `l.mueller@checkin.de` | `PASSWORT-ENTFERNT` |
+Open that address and sign in with a demo account: `admin@checkin.de` (Admin) or `l.mueller@checkin.de` (Employee). The passwords are not part of the repository, see [Demo passwords](#demo-passwords).
 
 Swagger UI is available at `https://localhost:7005/swagger` while the API runs in `Development`. If Vite starts on a different port than 5173, 5174 or 5176, the API rejects its requests, see [Troubleshooting](#troubleshooting).
 
@@ -146,7 +141,7 @@ This tutorial takes about ten minutes. You will sign in as an employee, check in
 
 ![Sign-in page](docs/screenshots/login.png)
 
-**1. Sign in as an employee.** Open the app address from the quick start. Enter `l.mueller@checkin.de` and `PASSWORT-ENTFERNT` and press **Einloggen** (Sign in). You land on **Meine Statistik** (My statistics): four KPI cards, a trend chart over 2026, a target meter, a donut, a weekday chart and a year heatmap. All of it shows only your own data.
+**1. Sign in as an employee.** Open the app address from the quick start. Enter `l.mueller@checkin.de` and the employee password (see [Demo passwords](#demo-passwords)) and press **Einloggen** (Sign in). You land on **Meine Statistik** (My statistics): four KPI cards, a trend chart over 2026, a target meter, a donut, a weekday chart and a year heatmap. All of it shows only your own data.
 
 **2. Open the check-in page.** Choose **Check-in** in the top navigation (on a phone it is in the tab bar at the bottom). Three cards appear: **Home Office**, **Office** and **Abwesend** (Absent).
 
@@ -156,7 +151,7 @@ This tutorial takes about ten minutes. You will sign in as an employee, check in
 
 **4. Switch the language.** Press **EN** in the header. Every text, the dates and the charts change to English. Press **DE** to go back. The choice is remembered in your browser.
 
-**5. Sign out and sign in as admin.** Open the user menu (round icon in the header) and choose **Abmelden** (Sign out). Sign in as `admin@checkin.de` with `PASSWORT-ENTFERNT`. The navigation now shows **Auswertungen** (Dashboard), **Verwalten** (Manage) and **Export**.
+**5. Sign out and sign in as admin.** Open the user menu (round icon in the header) and choose **Abmelden** (Sign out). Sign in as `admin@checkin.de` with the admin password. The navigation now shows **Auswertungen** (Dashboard), **Verwalten** (Manage) and **Export**.
 
 ![Admin dashboard](docs/screenshots/admin-dashboard-top.png)
 
@@ -217,7 +212,7 @@ dotnet test backend.Tests/backend.Tests.csproj
 # Frontend, in the frontend folder
 npm test              # 231 unit tests
 npm run lint
-npm run test:e2e      # 36 browser tests, needs LocalDB and the API configuration
+npm run test:e2e      # 43 browser tests, needs LocalDB and the API configuration
 npm run test:report   # all tests plus an Allure report in allure-report/ (Node.js 22.18 or newer)
 ```
 
@@ -411,10 +406,10 @@ The API has no dedicated health endpoint. In `Development` the Swagger page answ
 curl -k -f https://localhost:7005/swagger/index.html
 ```
 
-`-k` accepts the self-signed development certificate. A request that needs the database proves it is reachable, for example a sign-in with the demo admin returns `200` and a token:
+`-k` accepts the self-signed development certificate. A request that needs the database proves it is reachable, for example a sign-in with the demo admin returns `200` and a token (the password is in the environment variable `ADMIN_PASSWORD`, so it does not end up in your shell history or in a file):
 
 ```bash
-curl -k -X POST https://localhost:7005/api/Auth/login -H "Content-Type: application/json" -d '{"email":"admin@checkin.de","password":"PASSWORT-ENTFERNT"}'
+curl -k -X POST https://localhost:7005/api/Auth/login -H "Content-Type: application/json" -d "{\"email\":\"admin@checkin.de\",\"password\":\"$ADMIN_PASSWORD\"}"
 ```
 
 ### Logs
@@ -448,7 +443,7 @@ Signs in a user.
 ```json
 {
   "email": "admin@checkin.de",
-  "password": "PASSWORT-ENTFERNT"
+  "password": "<password of the account>"
 }
 ```
 
@@ -587,13 +582,28 @@ Roles are enforced in the API with `[Authorize(Roles = ...)]`. The frontend only
 - **Heatmap.** One cell per ISO calendar week (2026 has 53). Weeks without data are marked as such.
 - **Week grid.** Monday to Friday per employee, without admins.
 
+### Demo passwords
+
+The demo passwords are not stored in the repository. Choose them before the first start of the API, either as environment variables or as user secrets (`Seed:AdminPassword` and `Seed:EmployeePassword`, at least 8 characters with upper case, lower case, a digit and a special character):
+
+```bash
+cd backend
+dotnet user-secrets init
+dotnet user-secrets set "Seed:AdminPassword" "<choose a password>"
+dotnet user-secrets set "Seed:EmployeePassword" "<choose a password>"
+```
+
+If you set nothing, the API creates random passwords at the first start and prints them once in its console (`Seed: Passwort für admin@checkin.de ...`). The passwords only apply when the accounts are created: an existing database keeps the passwords it was created with.
+
+The browser tests read the same passwords from `E2E_ADMIN_PASSWORD` and `E2E_EMPLOYEE_PASSWORD`: locally from `frontend/.env.e2e` (template `frontend/.env.e2e.example`, the real file is git-ignored), in the CI they are generated for every run. Nothing in the repository contains a password, a key or a connection string with credentials. The CI fails if one of the former demo passwords appears again.
+
 ### Demo data
 
 The seed runs only in the `Development` environment. It creates:
 
 - the roles `Admin` and `Mitarbeiter`
-- the admin `admin@checkin.de` (password `PASSWORT-ENTFERNT`)
-- eight employees (password `PASSWORT-ENTFERNT`, for example `l.mueller@checkin.de`) in the departments Softwareentwicklung, Administration, Kundenservice and Vertrieb
+- the admin `admin@checkin.de`
+- eight employees (all with the same employee password, for example `l.mueller@checkin.de`) in the departments Softwareentwicklung, Administration, Kundenservice and Vertrieb
 - a deterministic check-in for every weekday of 2026
 
 It is idempotent: it adds only what is missing.
@@ -616,10 +626,10 @@ It is idempotent: it adds only what is missing.
 
 | Area | Tool | Tests |
 |---|---|---|
-| Backend, unit | xUnit, EF Core InMemory | 54 |
+| Backend, unit | xUnit, EF Core InMemory | 67 |
 | Backend, integration | xUnit, `WebApplicationFactory` | 66 |
 | Frontend | Vitest, React Testing Library, jsdom | 231 |
-| End-to-end | Playwright (Chromium) against the real app | 18 |
+| End-to-end | Playwright (Chromium) against the real app | 25 |
 | Accessibility | axe-core via Playwright, WCAG 2.1 A and AA, German and English | 18 |
 
 Frontend coverage is about 91 % of the statements and 84 % of the branches.

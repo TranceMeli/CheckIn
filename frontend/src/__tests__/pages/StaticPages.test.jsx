@@ -163,14 +163,14 @@ describe('Login', () => {
     const post = vi.spyOn(axios, 'post').mockResolvedValue({ data: { accessToken: 'tok', roles: ['Admin'] } })
     const login = renderLogin()
 
-    await userEvent.type(screen.getByLabelText('Email'), 'admin@checkin.de')
-    await userEvent.type(screen.getByLabelText('Passwort'), 'PASSWORT-ENTFERNT')
+    await userEvent.type(screen.getByLabelText('Email'), 'person@beispiel.de')
+    await userEvent.type(screen.getByLabelText('Passwort'), 'nur-im-test')
     await userEvent.click(screen.getByRole('button', { name: 'Einloggen' }))
 
     expect(await screen.findByText('Dashboard erreicht')).toBeInTheDocument()
     expect(post).toHaveBeenCalledWith(
       expect.stringContaining('/Auth/login'),
-      { email: 'admin@checkin.de', password: 'PASSWORT-ENTFERNT' },
+      { email: 'person@beispiel.de', password: 'nur-im-test' },
       { withCredentials: true },
     )
     expect(login).toHaveBeenCalledWith('tok', ['Admin'])

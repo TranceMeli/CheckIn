@@ -24,6 +24,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Schutz davor, dass ein Passwort wieder ins Repository kommt: die früheren Demo-Passwörter und CI-Werte dürfen nirgends stehen
+      - name: Keine Zugangsdaten im Repository
+        run: |
+          if git grep -nIE 'PASSWORT-ENTFERNT|PASSWORT-ENTFERNT|Passw0rd|ci-only-key' -- . ':!.github/workflows/ci.yml' ':!backend.Tests/Unit/SeedData*.cs' ':!backend.Tests/Unit/SeedPasswords*.cs'; then
+            echo "Zugangsdaten im Repository gefunden (siehe oben)" >&2
+            exit 1
+          fi
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.0.x
@@ -80,27 +87,11 @@ jobs:
     runs-on: ubuntu-latest
     # Die Browser-Tests sind langsam: erst starten, wenn Backend und Frontend grün sind.
     needs: [backend, frontend]
-    services:
-      mssql:
-        image: mcr.microsoft.com/mssql/server:2022-latest
-        env:
-          ACCEPT_EULA: "Y"
-          MSSQL_SA_PASSWORD: CI-PASSWORT-ENTFERNT
-        ports:
-          - 1433:1433
-        options: >-
-          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P $MSSQL_SA_PASSWORD -Q 'SELECT 1' || exit 1"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 12
     env:
-      # Wegwerf-Datenbank im Service-Container und ein Schlüssel nur für die CI, keine echten Geheimnisse
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: https://localhost:7005;http://localhost:5189
       # Viele Anmeldungen von einer Adresse: Rate Limit am Login anheben
       RateLimiting__LoginPerMinute: 100000
-      ConnectionStrings__DefaultConnection: Server=localhost,1433;Database=CheckInDev;User Id=sa;Password=CI-PASSWORT-ENTFERNT;TrustServerCertificate=True
-      Jwt__Key: SCHLUESSEL-ENTFERNT
       Jwt__Issuer: CheckInAPI
       Jwt__Audience: CheckInUsers
       Jwt__ExpiresInMinutes: "15"
@@ -114,6 +105,32 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      # Passwörter und Schlüssel werden je Lauf zufällig erzeugt und maskiert: Im Repository steht kein Zugang,
+      # auch kein Wegwerf-Zugang. Die Werte gelten nur für diesen Lauf (Container, Demo-Konten, Token-Schlüssel).
+      - name: Zugangsdaten für diesen Lauf erzeugen
+        run: |
+          pw() { echo "$(openssl rand -base64 36 | tr -dc 'A-Za-z0-9' | head -c 20)aZ9!"; }
+          SA=$(pw); ADMIN=$(pw); EMP=$(pw); KEY=$(openssl rand -hex 32)
+          for v in "$SA" "$ADMIN" "$EMP" "$KEY"; do echo "::add-mask::$v"; done
+          {
+            echo "MSSQL_SA_PASSWORD=$SA"
+            echo "E2E_ADMIN_PASSWORD=$ADMIN"
+            echo "E2E_EMPLOYEE_PASSWORD=$EMP"
+            echo "Jwt__Key=$KEY"
+            echo "ConnectionStrings__DefaultConnection=Server=localhost,1433;Database=CheckInDev;User Id=sa;Password=$SA;TrustServerCertificate=True"
+          } >> "$GITHUB_ENV"
+      # Kein "services"-Block, weil dessen Passwort schon vor dem ersten Schritt festliegen müsste
+      - name: SQL Server starten
+        run: |
+          docker run -d --name mssql -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD="$MSSQL_SA_PASSWORD" -p 1433:1433 mcr.microsoft.com/mssql/server:2022-latest
+          for i in $(seq 1 30); do
+            if docker exec mssql /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -Q "SELECT 1" > /dev/null 2>&1; then
+              echo "SQL Server ist bereit"; exit 0
+            fi
+            sleep 5
+          done
+          docker logs mssql
+          exit 1
       - name: Datenbank anlegen
         run: |
           dotnet tool install --global dotnet-ef --version "10.*"

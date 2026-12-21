@@ -1,6 +1,7 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Security.Cryptography;
 using backend.Data;
 using backend.Models;
 using Microsoft.AspNetCore.Hosting;
@@ -18,14 +19,15 @@ namespace backend.Tests.Support;
 /// </summary>
 public sealed class ApiFactory : WebApplicationFactory<Program>
 {
-    public const string Password = "PASSWORT-ENTFERNT";
+    // Zufälliges Passwort je Testlauf: Im Repository steht kein Passwort, auch kein Testpasswort
+    public static readonly string Password = SeedPasswords.Generate();
 
     private readonly string _dbName = Guid.NewGuid().ToString();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
-        builder.UseSetting("Jwt:Key", "SCHLUESSEL-ENTFERNT");
+        builder.UseSetting("Jwt:Key", Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
         builder.UseSetting("Jwt:Issuer", "checkin-tests");
         builder.UseSetting("Jwt:Audience", "checkin-tests");
         builder.UseSetting("Jwt:ExpiresInMinutes", "15");

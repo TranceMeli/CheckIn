@@ -6,7 +6,8 @@ namespace backend.Data
 {
     public static class SeedData
     {
-        public static async Task SeedAdminAsync(UserManager<User> userManager, RoleManager<IdentityRole> roleManager)
+        // Gibt true zurück, wenn das Admin-Konto in diesem Aufruf angelegt wurde
+        public static async Task<bool> SeedAdminAsync(UserManager<User> userManager, RoleManager<IdentityRole> roleManager, string adminPassword)
         {
             if (!await roleManager.RoleExistsAsync("Admin"))
                 await roleManager.CreateAsync(new IdentityRole("Admin"));
@@ -25,13 +26,24 @@ namespace backend.Data
                     EmailConfirmed = true,
                 };
 
-                await userManager.CreateAsync(admin, "PASSWORT-ENTFERNT");
+                var result = await userManager.CreateAsync(admin, adminPassword);
+                if (!result.Succeeded)
+                {
+                    Console.WriteLine($"Fehler bei {admin.Email}: {string.Join(", ", result.Errors.Select(e => e.Description))}");
+                    return false;
+                }
+
                 await userManager.AddToRoleAsync(admin, "Admin");
+                return true;
             }
+
+            return false;
         }
 
-        public static async Task SeedUsersAsync(UserManager<User> userManager)
+        // Gibt die Zahl der in diesem Aufruf neu angelegten Mitarbeiter zurück
+        public static async Task<int> SeedUsersAsync(UserManager<User> userManager, string employeePassword)
         {
+            var angelegt = 0;
             var users = new List<User>
             {
                 new User { UserName = "l.mueller@checkin.de",  Email = "l.mueller@checkin.de",  EmailConfirmed = true, FirstName = "Lukas",  LastName = "Müller",   Abteilung = "Softwareentwicklung" },
@@ -60,13 +72,18 @@ namespace backend.Data
 
                 if (await userManager.FindByEmailAsync(user.Email!) == null)
                 {
-                    var result = await userManager.CreateAsync(user, "PASSWORT-ENTFERNT");
+                    var result = await userManager.CreateAsync(user, employeePassword);
                     if (result.Succeeded)
+                    {
                         await userManager.AddToRoleAsync(user, "Mitarbeiter");
+                        angelegt++;
+                    }
                     else
                         Console.WriteLine($"Fehler bei {user.Email}: {string.Join(", ", result.Errors.Select(e => e.Description))}");
                 }
             }
+
+            return angelegt;
         }
 
         // Fiktive Demodaten: Werktage des gesamten Jahres 2026, deterministisch erzeugt.

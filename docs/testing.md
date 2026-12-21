@@ -25,7 +25,7 @@ npm test                  # all unit tests once
 npm run test:watch        # re-run on every change
 npm run test:coverage     # with coverage report (frontend/coverage)
 npm run lint              # static analysis
-npm run test:e2e          # browser tests, starts the API and the frontend itself
+npm run test:e2e          # browser tests, starts the API and the frontend itself (needs frontend/.env.e2e, see below)
 npm run test:report       # all of the above plus an Allure report, see below
 ```
 
@@ -39,11 +39,13 @@ npx playwright test auth                 # only auth.spec.js
 npx playwright test -g "signing out"     # by test name
 ```
 
+The browser tests sign in with the demo accounts, so they need their passwords. Copy `frontend/.env.e2e.example` to `frontend/.env.e2e` (git-ignored) and fill in `E2E_ADMIN_PASSWORD` and `E2E_EMPLOYEE_PASSWORD`. The test run hands the same values to the API as `Seed:AdminPassword` and `Seed:EmployeePassword`. If the database already exists, the accounts keep the passwords from their creation, so enter those or create a fresh database.
+
 Before a pull request, run at least the tests of the part you changed. If you changed the UI, run `npm run test:e2e` as well.
 
 ### What a run looks like
 
-**Backend** (120 tests)
+**Backend** (133 tests)
 
 ![Backend tests](screenshots/tests-backend.png)
 
@@ -55,7 +57,7 @@ Before a pull request, run at least the tests of the part you changed. If you ch
 
 ![Frontend coverage](screenshots/tests-frontend-coverage.png)
 
-**End-to-end and accessibility** (36 tests)
+**End-to-end and accessibility** (43 tests)
 
 ![End-to-end tests](screenshots/tests-e2e.png)
 
@@ -236,7 +238,7 @@ The pipeline is in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). It
 
 The scan does not block so that a new finding in a development tool does not turn every pull request red. The job still shows that something has to be updated.
 
-**End-to-end job:** it starts a SQL Server 2022 container as a service, creates the schema with `dotnet ef database update` and lets Playwright start the API and the frontend. The API runs with `--no-launch-profile` and gets its settings (`ASPNETCORE_ENVIRONMENT`, `ASPNETCORE_URLS`, connection string, throw-away JWT key) from environment variables of the job, so no secrets are involved. On failure the Playwright report and the traces are attached to the run as the artifact `playwright-report`.
+**End-to-end job:** a first step generates random passwords and a token key for this run (masked in the log, never stored). It then starts a SQL Server 2022 container with a generated password, creates the schema with `dotnet ef database update` and lets Playwright start the API and the frontend. The API runs with `--no-launch-profile` and gets its settings (`ASPNETCORE_ENVIRONMENT`, `ASPNETCORE_URLS`, connection string, JWT key, passwords of the demo accounts) from environment variables of the job, so no credential is stored in the repository. On failure the Playwright report and the traces are attached to the run as the artifact `playwright-report`.
 
 **Report and dashboard in CI:** every run produces the artifact `test-report` (download it from the run page, then open `checkin-dashboard.html`, or serve the folder with `npx allure open <folder>`). The history for the trend charts is handed from run to run through the Actions cache (`allure-history.jsonl`). A cache entry that is not used for seven days is deleted, the weekly scheduled run keeps it alive. A pull request starts from the history of `main` but its own runs do not flow back.
 
@@ -248,7 +250,7 @@ The scan does not block so that a new finding in a development tool does not tur
 
 The publishing is split into two jobs on purpose: *Build site* checks that all pages exist and uploads them, *Deploy site* starts only afterwards. If the deploy fails once (for example because the upload is not yet visible), it waits 30 seconds and tries a second time. Afterwards the job requests every published page and fails if one is missing. To test the second attempt, start the workflow by hand (*Actions, CI, Run workflow*) on `main` with *simulate_first_failure* ticked: the first attempt then counts as failed on purpose.
 
-GitHub Pages of a public repository are public. The report contains test names, durations, coverage and failure messages, but no secrets (the CI uses a throw-away JWT key and database).
+GitHub Pages of a public repository are public. The report contains test names, durations, coverage and failure messages, but no secrets (the CI creates the keys, passwords and the database for each run).
 
 A red run: open the failed step in the *Actions* tab, the error is in the log. If you can reproduce it locally with the commands above, it is not a CI problem.
 
