@@ -1,6 +1,6 @@
-// Seite "Dashboard": Kennzahlen, Pyramide, Dauer je Suite, Verlauf, langsamste Tests und Qualität
+// Startseite: Freigabe-Status, Kennzahlen, aktuelle Fehler und Ergebnisse je Bereich, darunter die Diagramme
 import {
-  abdeckung, barrierefreiheit, fehler, gesamt, istOk, langsamste, nuget, npm, proEbene, proSuite, quote, suiteVon, summeSekunden, verlauf,
+  abdeckung, barrierefreiheit, fehler, gesamt, gruppe, istOk, langsamste, laufUrl, nuget, npm, proEbene, proSuite, quote, results, suiteVon, summeSekunden, verlauf,
 } from '../data.mjs';
 import { datum, esc, prozent, seite, zeitText } from '../layout.mjs';
 
@@ -95,11 +95,51 @@ function balkenWert(titel, wert) {
   return `<div class="zeile"><span>${esc(titel)}</span><span class="spur"><i class="gruen" style="width:${wert}%"></i></span><b>${prozent(wert, 1)}</b></div>`;
 }
 
-function fehlerListe() {
-  if (fehler.length === 0) return '';
-  return `<section class="karte fehler" aria-labelledby="h-fehler"><h2 id="h-fehler">${fehler.length} failed ${fehler.length === 1 ? 'test' : 'tests'}</h2><ul>${
-    fehler.slice(0, 12).map((t) => `<li><b>${esc(t.name)}</b> <small>${esc(suiteVon(t)?.name ?? '')}</small><pre>${esc((t.statusDetails?.message ?? '').slice(0, 400))}</pre></li>`).join('')
-  }</ul><p class="hinweis"><a href="checkin-tests.html">Open the list of tests</a></p></section>`;
+// Ab dieser Abdeckung gilt das Frontend als ausreichend getestet (gleiche Schwelle wie auf der Coverage-Seite)
+const SCHWELLE = 80;
+const uebersprungen = results.filter((t) => !istOk(t) && !fehler.includes(t)).length;
+const flaky = results.filter((t) => t.flaky === true);
+
+// Freigabe-Empfehlung: Fehler sperren, zu geringe Abdeckung verlangt einen Blick, sonst frei
+function freigabe() {
+  if (fehler.length) return { stufe: 'rot', text: `Release not recommended: ${fehler.length} ${fehler.length === 1 ? 'test' : 'tests'} failed` };
+  if (abdeckung && abdeckung.anweisungen < SCHWELLE) return { stufe: 'warn', text: `Check before release: frontend coverage is below ${SCHWELLE} %` };
+  return { stufe: 'ok', text: `Release recommended: all ${gesamt} tests passed` };
+}
+
+function trendZeile() {
+  const letzte = verlauf.slice(-5);
+  if (letzte.length < 2) return '';
+  const q = (v) => (v.gesamt ? (v.ok / v.gesamt) * 100 : 0);
+  const zahl = (x) => prozent(x, x === 100 ? 0 : 1);
+  const dauern = letzte.map((v) => zeitText(v.sekunden)).join(' → ');
+  return `<p class="trend"><span>Last ${letzte.length} runs:</span> ${letzte.map((v) => zahl(q(v))).join(' → ')} <span class="gedaempft">· duration ${esc(dauern)}</span> <a href="checkin-runs.html">All runs</a></p>`;
+}
+
+function fehlerBereich() {
+  if (fehler.length === 0) return '<p class="leer">No failures in this run. Failed tests appear here first, with their message.</p>';
+  return `<div class="tabelle"><table><thead><tr><th scope="col">Test</th><th scope="col">Area</th><th scope="col">Message</th></tr></thead><tbody>${
+    fehler.slice(0, 12).map((t) => `<tr><td>${esc(gruppe(t) ? `${gruppe(t)} · ${t.name}` : t.name)}</td><td>${esc(suiteVon(t)?.name ?? '')}</td><td><pre>${esc((t.statusDetails?.message ?? '').slice(0, 300))}</pre></td></tr>`).join('')
+  }</tbody></table></div><p class="hinweis"><a href="checkin-tests.html">Open the list of tests</a> · <a href="index.html">Allure test report</a></p>`;
+}
+
+function stufeFuer(q) { return q >= 100 ? 'ok' : q >= 95 ? 'warn' : 'fehl'; }
+const stufeText = { ok: 'green', warn: 'yellow', fehl: 'red' };
+
+function bereiche() {
+  const zeile = (name, anzahl, wert) => {
+    const stufe = stufeFuer(wert);
+    return `<tr><td>${esc(name)}</td><td class="zahl">${anzahl ?? '–'}</td><td class="zahl">${prozent(wert, wert === 100 ? 0 : 1)}</td><td><span class="tag ${stufe}">${stufeText[stufe]}</span></td></tr>`;
+  };
+  const suiten = proSuite.map((s) => zeile(s.name, s.anzahl, s.anzahl ? (s.ok / s.anzahl) * 100 : 0)).join('');
+  const axe = barrierefreiheit.length ? zeile('of which accessibility (axe)', barrierefreiheit.length, (barrierefreiheit.filter(istOk).length / barrierefreiheit.length) * 100) : '';
+  const abd = abdeckung ? `<tr><td>Frontend coverage (statements)</td><td class="zahl">–</td><td class="zahl">${prozent(abdeckung.anweisungen, 1)}</td><td><span class="tag ${abdeckung.anweisungen >= SCHWELLE ? 'ok' : 'warn'}">${abdeckung.anweisungen >= SCHWELLE ? 'green' : 'yellow'}</span></td></tr>` : '';
+  return `<div class="tabelle"><table><thead><tr><th scope="col">Area</th><th scope="col" class="zahl">Tests</th><th scope="col" class="zahl">Pass rate</th><th scope="col">Status</th></tr></thead><tbody>${suiten}${axe}${abd}</tbody></table></div>`;
+}
+
+function flakyBereich() {
+  if (flaky.length === 0) return '<p class="leer">No unstable tests reported in this run.</p>';
+  return `<ul class="liste">${flaky.map((t) => `<li><span>${esc(gruppe(t) ? `${gruppe(t)} · ${t.name}` : t.name)}</span><b>${esc(suiteVon(t)?.name ?? '')}</b></li>`).join('')}</ul>`;
 }
 
 function qualitaet() {
@@ -111,14 +151,28 @@ function qualitaet() {
 }
 
 export function dashboardSeite() {
+  const f = freigabe();
+  const symbol = { ok: '✓', warn: '!', rot: '✕' }[f.stufe];
   const inhalt = `
+  <section class="freigabe ${f.stufe}" aria-labelledby="h-frei"><span class="sym" aria-hidden="true">${symbol}</span><h2 id="h-frei">${esc(f.text)}</h2></section>
   <section class="kpis" aria-label="Key figures">
-    <div class="kpi"><small>Tests</small><strong>${gesamt}</strong></div>
-    <div class="kpi"><small>Success rate</small><strong>${prozent(quote, quote === 100 ? 0 : 1)}</strong></div>
-    <div class="kpi"><small>Duration</small><strong>${zeitText(summeSekunden)}</strong></div>
-    <div class="kpi"><small>Frontend coverage</small><strong>${abdeckung ? prozent(abdeckung.anweisungen) : 'n/a'}</strong></div>
+    <div class="kpi"><small>Total</small><strong>${gesamt}</strong></div>
+    <div class="kpi gruen"><small>Passed</small><strong>${gesamt - fehler.length - uebersprungen}</strong><span>${prozent(quote, quote === 100 ? 0 : 1)}</span></div>
+    <div class="kpi ${fehler.length ? 'rot' : 'gruen'}"><small>Failed</small><strong>${fehler.length}</strong></div>
+    <div class="kpi"><small>Skipped</small><strong>${uebersprungen}</strong></div>
+    <div class="kpi ${flaky.length ? 'gelb' : ''}"><small>Flaky</small><strong>${flaky.length}</strong></div>
+    <div class="kpi gelb"><small>Duration</small><strong>${zeitText(summeSekunden)}</strong></div>
   </section>
-  ${fehlerListe()}
+  ${trendZeile()}
+  <section class="karte" aria-labelledby="h-fehler"><h2 id="h-fehler">Current failures</h2>${fehlerBereich()}</section>
+  <div class="raster">
+    <section class="karte" aria-labelledby="h-bereiche"><h2 id="h-bereiche">Results by area</h2>${bereiche()}</section>
+    <section class="karte" aria-labelledby="h-flaky"><h2 id="h-flaky">Flaky tests</h2>${flakyBereich()}
+      <h2 id="h-links" class="unter">Quick links</h2>
+      <ul class="links"><li><a href="index.html">Allure test report</a></li><li><a href="checkin-tests.html">All tests</a></li><li><a href="checkin-coverage.html">Coverage by file</a></li><li><a href="checkin-runs.html">History of runs</a></li>${laufUrl ? `<li><a href="${esc(laufUrl)}">CI run</a></li>` : ''}</ul>
+    </section>
+  </div>
+  <h2 class="abschnitt">More detail</h2>
   <div class="raster">
     <section class="karte" aria-labelledby="h-pyr"><h2 id="h-pyr">Testing pyramid</h2>${pyramide()}<p class="hinweis">A wider bar means more tests, the percentage is the success rate of the layer.</p></section>
     <section class="karte" aria-labelledby="h-dauer"><h2 id="h-dauer">Duration by suite</h2>${suiteBalken()}<p class="hinweis">Time from the first to the last test of a suite.</p></section>
@@ -132,6 +186,9 @@ export function dashboardSeite() {
       <div>${abdeckung ? `${balkenWert('Statements', abdeckung.anweisungen)}${balkenWert('Branches', abdeckung.zweige)}${balkenWert('Functions', abdeckung.funktionen)}${balkenWert('Lines', abdeckung.zeilen)}<p class="hinweis">Frontend only, the backend does not measure coverage. <a href="checkin-coverage.html">Coverage by file</a></p>` : '<p class="leer">No coverage data. Run <code>npm run test:report</code>.</p>'}</div>
       <div>${qualitaet()}</div>
     </div>
-  </section>`;
+  </section>
+  <details class="umgebung"><summary>Test environment</summary>
+    <p>Browser tests: Chromium, German and English. Runtime: Node ${esc(process.version)}, ${esc(process.platform)}. Test data: seed data of the app (fictional employees). Backend tests run against SQL Server (LocalDB locally, SQL Server 2022 container in CI).</p>
+  </details>`;
   return seite({ titel: 'Dashboard', aktiv: 'dashboard', inhalt });
 }
