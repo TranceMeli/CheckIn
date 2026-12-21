@@ -7,6 +7,13 @@ on:
   # Neue Schwachstellen erscheinen auch ohne Codeänderung, daher wöchentlich der Abhängigkeits-Scan.
   schedule:
     - cron: "0 5 * * 1"
+  # Von Hand startbar. simulate_first_failure prüft den zweiten Deploy-Versuch der Veröffentlichung (nur auf main wirksam).
+  workflow_dispatch:
+    inputs:
+      simulate_first_failure:
+        description: "Ersten Deploy-Versuch der Veröffentlichung absichtlich scheitern lassen (Test des zweiten Versuchs)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -189,20 +196,16 @@ jobs:
 
   # Veröffentlichung auf GitHub Pages: nur auf main und nur, wenn die Repository-Variable PUBLISH_REPORT
   # auf "true" steht (Settings > Secrets and variables > Actions > Variables) und Pages auf "GitHub Actions" gestellt ist.
-  publish-report:
-    name: Publish report (GitHub Pages)
+  # Zwei Jobs statt einem: Der Deploy startet erst, wenn das Pages-Artefakt sicher abgelegt ist. Im einzelnen Job
+  # kam "No artifacts named github-pages were found", weil der Deploy eine Sekunde nach dem Hochladen startete.
+  build-site:
+    name: Build site (GitHub Pages)
     needs: report
     if: ${{ !cancelled() && needs.report.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.PUBLISH_REPORT == 'true' }}
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -212,12 +215,63 @@ jobs:
       - name: Startseite anlegen
         run: |
           printf '<!doctype html><html lang="en"><meta charset="utf-8"><title>CheckIn test report</title><meta http-equiv="refresh" content="0; url=report/checkin-dashboard.html"><a href="report/checkin-dashboard.html">CheckIn test dashboard</a></html>' > site/index.html
+      # Die Veröffentlichung muss alle Seiten des Dashboards enthalten, sonst bricht der Job hier ab statt eine halbe Seite zu zeigen
+      - name: Seiten prüfen
+        run: |
+          for f in checkin-dashboard checkin-tests checkin-coverage checkin-runs; do
+            test -s "site/report/$f.html" || { echo "Fehlt: site/report/$f.html" >&2; exit 1; }
+          done
+          test -s site/report/index.html || { echo "Fehlt: Allure-Bericht" >&2; exit 1; }
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
-      - id: deployment
+
+  deploy-site:
+    name: Deploy site (GitHub Pages)
+    needs: build-site
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy2.outputs.page_url || steps.deploy1.outputs.page_url }}
+    steps:
+      # Der Deploy kann trotzdem einmal scheitern (Artefakt noch nicht abrufbar, kurzer Ausfall der Pages-API):
+      # Ein zweiter Versuch nach einer Pause fängt das ab. Scheitert auch der, schlägt der Job fehl.
+      # Mit "Run workflow" und simulate_first_failure lässt sich dieser Pfad prüfen, ohne dass echt etwas ausfällt.
+      - name: Simulierter Fehler beim ersten Versuch
+        id: simulation
+        if: ${{ inputs.simulate_first_failure }}
+        continue-on-error: true
+        run: |
+          echo "Der erste Versuch wird absichtlich als fehlgeschlagen behandelt." >&2
+          exit 1
+      - name: Deploy (Versuch 1)
+        id: deploy1
+        if: ${{ !inputs.simulate_first_failure }}
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+      - name: Pause vor dem zweiten Versuch
+        if: ${{ steps.simulation.outcome == 'failure' || steps.deploy1.outcome == 'failure' }}
+        run: sleep 30
+      - name: Deploy (Versuch 2)
+        id: deploy2
+        if: ${{ steps.simulation.outcome == 'failure' || steps.deploy1.outcome == 'failure' }}
+        uses: actions/deploy-pages@v4
+      # Prüft die veröffentlichte Seite wirklich: erreichbar, mit allen Unterseiten (Pages braucht kurz, bis sie ausgeliefert wird)
+      - name: Veröffentlichte Seiten prüfen
+        env:
+          URL: ${{ steps.deploy2.outputs.page_url || steps.deploy1.outputs.page_url }}
+        run: |
+          for f in report/checkin-dashboard.html report/checkin-tests.html report/checkin-coverage.html report/checkin-runs.html report/index.html; do
+            curl -fsS --retry 8 --retry-delay 10 --retry-all-errors -o /dev/null "${URL}${f}" || { echo "Nicht erreichbar: ${URL}${f}" >&2; exit 1; }
+            echo "ok: ${URL}${f}"
+          done
 
   dependency-scan:
     name: Abhängigkeits-Scan

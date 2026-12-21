@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import axios from 'axios'
+import { toast } from 'react-hot-toast'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 import Impressum from '../../pages/Impressum'
 import Datenschutz from '../../pages/Datenschutz'
@@ -121,6 +122,11 @@ describe('Dashboard switch (by role)', () => {
 })
 
 describe('Login', () => {
+  // Die Meldungen von react-hot-toast liegen in einem globalen Speicher: Ohne Aufräumen sieht ein Test die Meldung des vorigen
+  beforeEach(() => {
+    toast.remove()
+  })
+
   const renderLogin = (login = vi.fn()) => {
     useAuth.mockReturnValue({ login })
     render(
