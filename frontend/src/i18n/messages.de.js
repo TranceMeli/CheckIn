@@ -54,6 +54,8 @@ export const de = {
     "login.loading": "Einloggen...",
     "login.success": "Willkommen",
     "login.error": "Email oder Passwort falsch",
+    "login.locked": "Zu viele Fehlversuche. Das Konto ist gesperrt, bitte in {minutes} Min. erneut versuchen.",
+    "login.tooMany": "Zu viele Anmeldeversuche. Bitte in einer Minute erneut versuchen.",
 
     // Check-in
     "checkin.already": "Du hast heute bereits eingecheckt.",

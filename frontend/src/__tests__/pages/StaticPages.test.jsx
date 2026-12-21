@@ -182,4 +182,38 @@ describe('Login', () => {
     expect(login).not.toHaveBeenCalled()
     expect(screen.queryByText('Dashboard erreicht')).toBeNull()
   })
+
+  const submitWith = async (error) => {
+    vi.spyOn(axios, 'post').mockRejectedValue(error)
+    const login = renderLogin()
+    await userEvent.type(screen.getByLabelText('Email'), 'x@y.de')
+    await userEvent.type(screen.getByLabelText('Passwort'), 'Falsch123!')
+    await userEvent.click(screen.getByRole('button', { name: 'Einloggen' }))
+    return login
+  }
+
+  it('tells a locked account how many minutes to wait (rounded up)', async () => {
+    const login = await submitWith({ response: { status: 429, data: { code: 'locked', retryAfterSeconds: 14 * 60 + 30 } } })
+
+    expect(await screen.findByText(/Das Konto ist gesperrt, bitte in 15 Min\. erneut versuchen/)).toBeInTheDocument()
+    expect(login).not.toHaveBeenCalled()
+  })
+
+  it('names at least one minute even for a very short remaining lock', async () => {
+    await submitWith({ response: { status: 429, data: { code: 'locked', retryAfterSeconds: 3 } } })
+
+    expect(await screen.findByText(/in 1 Min\. erneut versuchen/)).toBeInTheDocument()
+  })
+
+  it('explains the rate limit of the server as too many attempts', async () => {
+    await submitWith({ response: { status: 429, data: '' } })
+
+    expect(await screen.findByText('Zu viele Anmeldeversuche. Bitte in einer Minute erneut versuchen.')).toBeInTheDocument()
+  })
+
+  it('does not mistake a network error for a lock', async () => {
+    await submitWith(new Error('Network Error'))
+
+    expect(await screen.findByText('Email oder Passwort falsch')).toBeInTheDocument()
+  })
 })

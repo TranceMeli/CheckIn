@@ -32,6 +32,8 @@ export default defineConfig({
         ? 'dotnet run --project ../backend --no-launch-profile'
         : 'dotnet run --project ../backend --launch-profile https',
       url: 'https://localhost:7005/swagger/index.html',
+      // Die Browser-Tests melden sich oft von derselben Adresse an: Das Rate Limit am Login wird hier angehoben
+      env: { RateLimiting__LoginPerMinute: '100000' },
       ignoreHTTPSErrors: true,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

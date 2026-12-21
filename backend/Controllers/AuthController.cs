@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using backend.Services;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace backend.Controllers
 {
@@ -18,10 +19,22 @@ namespace backend.Controllers
             _authService = authService;
         }
 
+        // Rate Limit je IP-Adresse (Policy "login" in Program.cs); zusätzlich sperrt Identity das Konto nach zu vielen Fehlversuchen
         [HttpPost("login")]
+        [EnableRateLimiting("login")]
         public async Task<IActionResult> Login([FromBody] LoginDto dto)
         {
-            var result = await _authService.LoginAsync(dto);
+            var login = await _authService.LoginAsync(dto);
+
+            if (login.LockedFor is { } sperre)
+            {
+                var sekunden = (int)Math.Ceiling(sperre.TotalSeconds);
+                Response.Headers.RetryAfter = sekunden.ToString();
+                return StatusCode(StatusCodes.Status429TooManyRequests,
+                    new { code = "locked", retryAfterSeconds = sekunden });
+            }
+
+            var result = login.Response;
             if (result == null)
                 return BadRequest("Ungültige Anmeldedaten");
 

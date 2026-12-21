@@ -149,7 +149,7 @@ npm run test:e2e                                 # browser tests, needs LocalDB 
 npm run test:report                              # all tests plus an Allure report and a dashboard in allure-report/
 ```
 
-376 automated tests cover the services, the seed data, the API with authentication and roles, the React components and pages, and the main flows in a real browser: 113 backend, 227 frontend and 36 end-to-end tests, 18 of them automated accessibility checks in German and English (axe, WCAG 2.1 AA). GitHub Actions runs all of them on every push and pull request, the browser tests against a SQL Server container. Results and screenshots are in [tests.md](tests.md). The latest run of the main branch is published as a [live test dashboard](https://trancemeli.github.io/CheckIn/) with all tests, the coverage per file and the history of runs.
+387 automated tests cover the services, the seed data, the API with authentication and roles, the React components and pages, and the main flows in a real browser: 120 backend, 231 frontend and 36 end-to-end tests, 18 of them automated accessibility checks in German and English (axe, WCAG 2.1 AA). GitHub Actions runs all of them on every push and pull request, the browser tests against a SQL Server container. Results and screenshots are in [tests.md](tests.md). The latest run of the main branch is published as a [live test dashboard](https://trancemeli.github.io/CheckIn/) with all tests, the coverage per file and the history of runs.
 
 ### What the tests caught
 
