@@ -43,11 +43,11 @@ Before a pull request, run at least the tests of the part you changed. If you ch
 
 ### What a run looks like
 
-**Backend** (113 tests)
+**Backend** (120 tests)
 
 ![Backend tests](screenshots/tests-backend.png)
 
-**Frontend** (227 tests)
+**Frontend** (231 tests)
 
 ![Frontend tests](screenshots/tests-frontend.png)
 

@@ -215,7 +215,7 @@ dotnet run --launch-profile https
 dotnet test backend.Tests/backend.Tests.csproj
 
 # Frontend, in the frontend folder
-npm test              # 227 unit tests
+npm test              # 231 unit tests
 npm run lint
 npm run test:e2e      # 36 browser tests, needs LocalDB and the API configuration
 npm run test:report   # all tests plus an Allure report in allure-report/ (Node.js 22.18 or newer)
@@ -617,8 +617,8 @@ It is idempotent: it adds only what is missing.
 | Area | Tool | Tests |
 |---|---|---|
 | Backend, unit | xUnit, EF Core InMemory | 54 |
-| Backend, integration | xUnit, `WebApplicationFactory` | 59 |
-| Frontend | Vitest, React Testing Library, jsdom | 227 |
+| Backend, integration | xUnit, `WebApplicationFactory` | 66 |
+| Frontend | Vitest, React Testing Library, jsdom | 231 |
 | End-to-end | Playwright (Chromium) against the real app | 18 |
 | Accessibility | axe-core via Playwright, WCAG 2.1 A and AA, German and English | 18 |
 
@@ -752,11 +752,12 @@ What the application does for security:
 - **Authentication:** JWT access tokens (15 minutes) signed with `Jwt:Key`, refresh token rotation, refresh tokens stored server-side and revocable, `HttpOnly; Secure; SameSite=None` cookie.
 - **Authorisation:** role checks in the API for every endpoint. Employee endpoints read the user from the token, so employees cannot access other people's data.
 - **Passwords:** ASP.NET Core Identity hashing, minimum length 8 with upper case, lower case, digit and special character, unique e-mail addresses.
+- **Brute-force protection:** after 5 wrong passwords an account is locked for 15 minutes (a correct password does not unlock it earlier, a successful login resets the count). The login endpoint also allows 10 attempts per minute and IP address. Both answer with `429 Too Many Requests` and a `Retry-After` header, and the login page shows how long to wait. Change the values with `Lockout:MaxFailedAttempts`, `Lockout:Minutes` and `RateLimiting:LoginPerMinute` in the configuration.
 - **Transport:** HTTPS redirection in the API, secure cookie.
 - **Input:** model validation, parameterised queries through EF Core.
 - **Dependencies:** a weekly and per-push scan of NuGet and npm packages. At the time of writing the NuGet packages are clean. `npm audit` reported no findings at the time of writing.
 
-Known limitations you must fix before real use: well-known demo passwords, a development-only seed with no first-admin process, no rate limiting or account lockout configuration, no e-mail service, and no automatic data deletion.
+Known limitations you must fix before real use: well-known demo passwords, a development-only seed with no first-admin process, no e-mail service, and no automatic data deletion.
 
 ## Further reading
 

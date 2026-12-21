@@ -54,6 +54,8 @@ export const en = {
     "login.loading": "Signing in...",
     "login.success": "Welcome",
     "login.error": "Wrong email or password",
+    "login.locked": "Too many failed attempts. The account is locked, try again in {minutes} min.",
+    "login.tooMany": "Too many sign-in attempts. Try again in a minute.",
 
     // Check-in
     "checkin.already": "You have already checked in today.",

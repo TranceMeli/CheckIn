@@ -19,6 +19,16 @@ const Login = () => {
         setCredentials({ ...credentials, [e.target.name]: e.target.value });
     };
 
+    // 429 kommt vom Server: entweder ist das Konto gesperrt (mit Wartezeit) oder die IP-Adresse hat zu viele Versuche gemacht
+    const loginErrorMessage = (err) => {
+        if (err?.response?.status !== 429) return t("login.error");
+        const data = err.response.data;
+        if (data?.code === "locked") {
+            return t("login.locked", { minutes: Math.max(1, Math.ceil((data.retryAfterSeconds ?? 60) / 60)) });
+        }
+        return t("login.tooMany");
+    };
+
     const handleSubmit = async (e) => {
         e.preventDefault();
 
@@ -41,7 +51,7 @@ const Login = () => {
         toast.promise(loginRequest(), {
             loading: t("login.loading"),
             success: t("login.success"),
-            error: t("login.error"),
+            error: (err) => loginErrorMessage(err),
         });
     };
 

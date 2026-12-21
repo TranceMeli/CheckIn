@@ -29,6 +29,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Jwt:Issuer", "checkin-tests");
         builder.UseSetting("Jwt:Audience", "checkin-tests");
         builder.UseSetting("Jwt:ExpiresInMinutes", "15");
+        // Viele Tests melden sich von derselben (leeren) IP an: das Rate Limit greift nur in den eigenen Tests dazu
+        builder.UseSetting("RateLimiting:LoginPerMinute", "100000");
         builder.UseSetting("ConnectionStrings:DefaultConnection", "wird-in-den-tests-nicht-benutzt");
 
         builder.ConfigureServices(services =>

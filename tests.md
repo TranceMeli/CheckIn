@@ -2,15 +2,15 @@
 
 Wie man Tests ausführt, schreibt und Fehler findet, steht in [docs/testing.md](docs/testing.md).
 
-CheckIn hat automatisierte Tests für Backend, Frontend und den Browser: **113 Backend-Tests**, **227 Frontend-Tests** und **36 End-to-End-Tests** (zusammen 376), alle grün.
+CheckIn hat automatisierte Tests für Backend, Frontend und den Browser: **120 Backend-Tests**, **231 Frontend-Tests** und **36 End-to-End-Tests** (zusammen 387), alle grün.
 
 Zuletzt ausgeführt mit .NET 10 (ASP.NET Core und EF Core 10.0.16, SQL Server LocalDB für die Migrationsprüfung).
 
 | Bereich | Werkzeug | Tests | Ort |
 |---------|----------|-------|-----|
 | Backend, Unit | xUnit, EF Core InMemory, echter `UserManager` | 54 | `backend.Tests/Unit` |
-| Backend, Integration | xUnit, `WebApplicationFactory` (komplette API im Speicher) | 59 | `backend.Tests/Integration` |
-| Frontend | Vitest, React Testing Library, jsdom | 227 | `frontend/src/__tests__` |
+| Backend, Integration | xUnit, `WebApplicationFactory` (komplette API im Speicher) | 66 | `backend.Tests/Integration` |
+| Frontend | Vitest, React Testing Library, jsdom | 231 | `frontend/src/__tests__` |
 | End-to-End | Playwright (Chromium) gegen die echte App | 18 | `frontend/e2e` (außer `a11y.spec.js`) |
 | Barrierefreiheit | axe-core über Playwright, WCAG 2.1 A und AA | 18 | `frontend/e2e/a11y.spec.js` |
 
@@ -52,7 +52,7 @@ Zusätzlich zu den Tests habe ich nach dem Upgrade geprüft, dass `dotnet ef mig
 
 ![Frontend-Abdeckung](docs/screenshots/tests-frontend-coverage.png)
 
-**Allure-Bericht** (`npm run test:report`: alle 376 Tests in einer Ansicht)
+**Allure-Bericht** (`npm run test:report`: alle 387 Tests in einer Ansicht)
 
 ![Allure-Bericht](docs/screenshots/allure-report.png)
 
@@ -76,6 +76,7 @@ Die Integrationstests starten die echte API mit Authentifizierung und Rollen, ab
 | `UserServiceTests` | 11 | Nachtragen, Konflikt, Überschreiben, unbekannte Person, Mitarbeiterliste ohne Admins, Export |
 | `CheckInServiceTests` | 11 | Einchecken, kein Doppeleintrag, Zukunftseinträge werden ignoriert, Statistik |
 | `SeedDataTests` | 11 | Rollen und Admin, neue Abteilungsnamen, alle Werktage 2026, idempotent, deterministisch |
+| `LoginProtectionTests` | 7 | Kontosperre nach 5 Fehlversuchen (mit Wartezeit), gesperrtes Konto lehnt auch das richtige Passwort ab, Zähler wird nach Erfolg zurückgesetzt, andere Konten bleiben frei, unbekannte E-Mail, Rate Limit je IP (429, nur am Login) |
 | `AuthApiTests` | 20 | Login, HttpOnly-Cookie, Refresh-Rotation, Wiederverwendung, Logout, 401 ohne Token, Inhalt des Tokens (Benutzer-ID statt Name, Rolle, Lebensdauer) |
 | `ExportApiTests` | 4 | 401 ohne Token, 403 für Mitarbeiter, Zeilen und Filter (Monat, Abteilung), leere Liste |
 | `DashboardApiTests` | 14 | 401/403, Form der Antworten, Mitarbeiter sehen nur eigene Daten (keine Rangliste, keine fremden Namen) |
