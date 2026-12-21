@@ -231,7 +231,7 @@ The pipeline is in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml). It
 | Frontend | `npm ci`, `npm run lint`, `npm test`, `npm run build` (Node 22) | yes |
 | End-to-end | SQL Server service container, `dotnet ef database update`, Playwright (Chromium, German and English accessibility checks included). Runs after Backend and Frontend are green | yes |
 | Test report and dashboard | Collects the Allure results of the three jobs above (also when one of them failed), adds the frontend coverage and builds the Allure report and the CheckIn test dashboard. Uploads them as the artifact `test-report` | no |
-| Publish report | Puts the report on GitHub Pages. Only on `main` and only when the repository variable `PUBLISH_REPORT` is `true`, see below | no |
+| Build site, Deploy site | Put the report on GitHub Pages in two jobs. Only on `main` and only when the repository variable `PUBLISH_REPORT` is `true`, see below | no |
 | Dependency scan | `dotnet list package --vulnerable`, `npm audit --audit-level=high` | no (`continue-on-error`) |
 
 The scan does not block so that a new finding in a development tool does not turn every pull request red. The job still shows that something has to be updated.
@@ -245,6 +245,8 @@ The scan does not block so that a new finding in a development tool does not tur
 1. In the repository settings under *Pages*, set the source to **GitHub Actions**.
 2. Under *Settings, Secrets and variables, Actions, Variables* add the variable `PUBLISH_REPORT` with the value `true`.
 3. The next run on `main` publishes the dashboard at `https://<owner>.github.io/<repo>/` (here `https://trancemeli.github.io/CheckIn/`). The Allure report is below `/report/`.
+
+The publishing is split into two jobs on purpose: *Build site* checks that all pages exist and uploads them, *Deploy site* starts only afterwards. If the deploy fails once (for example because the upload is not yet visible), it waits 30 seconds and tries a second time. Afterwards the job requests every published page and fails if one is missing. To test the second attempt, start the workflow by hand (*Actions, CI, Run workflow*) on `main` with *simulate_first_failure* ticked: the first attempt then counts as failed on purpose.
 
 GitHub Pages of a public repository are public. The report contains test names, durations, coverage and failure messages, but no secrets (the CI uses a throw-away JWT key and database).
 
