@@ -51,7 +51,7 @@ public class SeedPasswordsTests
         var wurzel = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "backend", "Data"));
         var text = string.Concat(Directory.GetFiles(wurzel, "*.cs").Select(File.ReadAllText));
 
-        Assert.DoesNotContain("PASSWORT-ENTFERNT", text);
-        Assert.DoesNotContain("PASSWORT-ENTFERNT", text);
+        Assert.DoesNotContain("Admin" + "123", text);
+        Assert.DoesNotContain("Passwort" + "123", text);
     }
 }

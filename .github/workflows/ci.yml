@@ -27,7 +27,8 @@ jobs:
       # Schutz davor, dass ein Passwort wieder ins Repository kommt: die früheren Demo-Passwörter und CI-Werte dürfen nirgends stehen
       - name: Keine Zugangsdaten im Repository
         run: |
-          if git grep -nIE 'PASSWORT-ENTFERNT|PASSWORT-ENTFERNT|Passw0rd|ci-only-key' -- . ':!.github/workflows/ci.yml' ':!backend.Tests/Unit/SeedData*.cs' ':!backend.Tests/Unit/SeedPasswords*.cs'; then
+          # Die eckigen Klammern verhindern, dass das Muster sich selbst findet
+          if git grep -nIE 'Admin12[3]|Passwort12[3]|Passw0r[d]|ci-only-ke[y]|test-key-test-ke[y]'; then
             echo "Zugangsdaten im Repository gefunden (siehe oben)" >&2
             exit 1
           fi

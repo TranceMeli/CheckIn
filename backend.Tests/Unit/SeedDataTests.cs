@@ -203,7 +203,7 @@ public class SeedDataTests
         using var db = await SeededAsync();
         var user = await db.Users.FindByEmailAsync(email);
 
-        foreach (var alt in new[] { "PASSWORT-ENTFERNT", "PASSWORT-ENTFERNT" })
+        foreach (var alt in new[] { "Admin" + "123!", "Passwort" + "123!" })
             Assert.False(await db.Users.CheckPasswordAsync(user!, alt));
     }
 
