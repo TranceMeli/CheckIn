@@ -185,8 +185,19 @@ if (app.Environment.IsDevelopment())
         var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        await SeedData.SeedAdminAsync(userManager, roleManager);
-        await SeedData.SeedUsersAsync(userManager);
+        // Passwörter der Demo-Konten: aus der Konfiguration, sonst zufällig (einmal in der Konsole ausgegeben)
+        var adminKonfiguriert = !string.IsNullOrWhiteSpace(app.Configuration["Seed:AdminPassword"]);
+        var mitarbeiterKonfiguriert = !string.IsNullOrWhiteSpace(app.Configuration["Seed:EmployeePassword"]);
+        var adminPasswort = SeedPasswords.Resolve(app.Configuration["Seed:AdminPassword"]);
+        var mitarbeiterPasswort = SeedPasswords.Resolve(app.Configuration["Seed:EmployeePassword"]);
+
+        var adminAngelegt = await SeedData.SeedAdminAsync(userManager, roleManager, adminPasswort);
+        var mitarbeiterAngelegt = await SeedData.SeedUsersAsync(userManager, mitarbeiterPasswort);
+
+        if (adminAngelegt && !adminKonfiguriert)
+            Console.WriteLine($"Seed: Passwort für admin@checkin.de (zufällig erzeugt, wird nur jetzt angezeigt): {adminPasswort}");
+        if (mitarbeiterAngelegt > 0 && !mitarbeiterKonfiguriert)
+            Console.WriteLine($"Seed: Passwort für die {mitarbeiterAngelegt} Mitarbeiter-Konten (zufällig erzeugt, wird nur jetzt angezeigt): {mitarbeiterPasswort}");
         await SeedData.SeedCheckInsAsync(context, userManager);
 
         

@@ -114,14 +114,20 @@ CheckIn is a web app where employees record their daily work location (Office, H
    npm run dev   # usually http://localhost:5173
    ```
 
-4. Open the printed URL and sign in with a demo account:
+4. Open the printed URL and sign in with a demo account: `admin@checkin.de` (Admin) or `l.mueller@checkin.de` (Employee). The passwords are the ones you chose for the seed (see below) or the random ones the API printed at its first start.
 
-   | Role | Email | Password |
-   |------|-------|----------|
-   | Admin | `admin@checkin.de` | `PASSWORT-ENTFERNT` |
-   | Employee | `l.mueller@checkin.de` | `PASSWORT-ENTFERNT` |
+   The demo passwords are not stored in the repository. Choose them before the first start of the API, either as environment variables or as user secrets (`Seed:AdminPassword` and `Seed:EmployeePassword`, at least 8 characters with upper case, lower case, a digit and a special character):
 
-   The seed creates eight employees (all with the password `PASSWORT-ENTFERNT`) and a check-in for every weekday of 2026. Seeding is idempotent: missing days are added and existing entries stay untouched.
+   ```bash
+   cd backend
+   dotnet user-secrets init
+   dotnet user-secrets set "Seed:AdminPassword" "<choose a password>"
+   dotnet user-secrets set "Seed:EmployeePassword" "<choose a password>"
+   ```
+
+   If you set nothing, the API creates random passwords at the first start and prints them once in its console (`Seed: Passwort für admin@checkin.de ...`). The passwords only apply when the accounts are created: an existing database keeps the passwords it was created with.
+
+   The seed creates the admin, eight employees (all with the employee password) and a check-in for every weekday of 2026. Seeding is idempotent: missing days are added and existing entries stay untouched.
 
 The API only accepts requests from the origins in the CORS policy in [`backend/Program.cs`](backend/Program.cs): `localhost` ports 5173, 5174 and 5176. If Vite picks another port, free port 5173 or add the origin there.
 
@@ -145,11 +151,11 @@ dotnet test backend.Tests/backend.Tests.csproj   # backend, from the repository 
 cd frontend
 npm test                                         # frontend
 npm run lint
-npm run test:e2e                                 # browser tests, needs LocalDB and a one-time `npx playwright install chromium`
+npm run test:e2e                                 # browser tests, needs LocalDB, `frontend/.env.e2e` (template `.env.e2e.example`) and a one-time `npx playwright install chromium`
 npm run test:report                              # all tests plus an Allure report and a dashboard in allure-report/
 ```
 
-387 automated tests cover the services, the seed data, the API with authentication and roles, the React components and pages, and the main flows in a real browser: 120 backend, 231 frontend and 36 end-to-end tests, 18 of them automated accessibility checks in German and English (axe, WCAG 2.1 AA). GitHub Actions runs all of them on every push and pull request, the browser tests against a SQL Server container. Results and screenshots are in [tests.md](tests.md). The latest run of the main branch is published as a [live test dashboard](https://trancemeli.github.io/CheckIn/) with all tests, the coverage per file and the history of runs.
+407 automated tests cover the services, the seed data, the API with authentication and roles, the React components and pages, and the main flows in a real browser: 133 backend, 231 frontend and 43 end-to-end tests, 18 of them automated accessibility checks in German and English (axe, WCAG 2.1 AA). GitHub Actions runs all of them on every push and pull request, the browser tests against a SQL Server container. Results and screenshots are in [tests.md](tests.md). The latest run of the main branch is published as a [live test dashboard](https://trancemeli.github.io/CheckIn/) with all tests, the coverage per file and the history of runs.
 
 ### What the tests caught
 

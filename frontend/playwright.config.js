@@ -1,4 +1,9 @@
+import { existsSync } from 'node:fs';
 import { defineConfig, devices } from '@playwright/test';
+
+// Lokale Zugangsdaten der Demo-Konten aus frontend/.env.e2e (nicht im Repository, Vorlage: .env.e2e.example).
+// Bereits gesetzte Umgebungsvariablen haben Vorrang, in der CI erzeugt der Workflow sie je Lauf zufällig.
+if (existsSync(new URL('./.env.e2e', import.meta.url))) process.loadEnvFile(new URL('./.env.e2e', import.meta.url));
 
 // E2E-Tests laufen gegen die echte App: API (https://localhost:7005) und Vite-Dev-Server.
 // Die API-Adresse ist im Frontend fest verdrahtet, und CORS erlaubt nur die Ports 5173, 5174 und 5176.
@@ -33,7 +38,12 @@ export default defineConfig({
         : 'dotnet run --project ../backend --launch-profile https',
       url: 'https://localhost:7005/swagger/index.html',
       // Die Browser-Tests melden sich oft von derselben Adresse an: Das Rate Limit am Login wird hier angehoben
-      env: { RateLimiting__LoginPerMinute: '100000' },
+      env: {
+        RateLimiting__LoginPerMinute: '100000',
+        // Die API legt die Demo-Konten mit diesen Passwörtern an (nur in der Umgebung Development, nur beim ersten Start)
+        Seed__AdminPassword: process.env.E2E_ADMIN_PASSWORD ?? '',
+        Seed__EmployeePassword: process.env.E2E_EMPLOYEE_PASSWORD ?? '',
+      },
       ignoreHTTPSErrors: true,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

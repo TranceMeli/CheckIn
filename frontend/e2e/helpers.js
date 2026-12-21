@@ -1,8 +1,16 @@
 import { expect } from '@playwright/test';
 
 // Demo-Zugänge aus den Seed-Daten (nur in der Umgebung "Development" vorhanden).
-export const ADMIN = { email: 'admin@checkin.de', password: 'PASSWORT-ENTFERNT' };
-export const MITARBEITER = { email: 'l.mueller@checkin.de', password: 'PASSWORT-ENTFERNT' };
+// Die Passwörter stehen nicht im Repository: Sie kommen aus E2E_ADMIN_PASSWORD und E2E_EMPLOYEE_PASSWORD
+// (lokal aus frontend/.env.e2e, in der CI werden sie je Lauf zufällig erzeugt). playwright.config.js gibt dieselben
+// Werte als Seed:AdminPassword und Seed:EmployeePassword an die API weiter.
+function passwort(name) {
+  const wert = process.env[name];
+  if (!wert) throw new Error(`${name} ist nicht gesetzt. Siehe frontend/.env.e2e.example`);
+  return wert;
+}
+export const ADMIN = { email: 'admin@checkin.de', get password() { return passwort('E2E_ADMIN_PASSWORD'); } };
+export const MITARBEITER = { email: 'l.mueller@checkin.de', get password() { return passwort('E2E_EMPLOYEE_PASSWORD'); } };
 
 // Beschriftungen der Anmeldeseite je Sprache
 const ANMELDUNG = {

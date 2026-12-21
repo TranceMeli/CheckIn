@@ -52,3 +52,6 @@ allure-results/
 allure-report/
 
 allure-history.jsonl
+
+# Zugangsdaten der Demo-Konten für die Browser-Tests (Vorlage: frontend/.env.e2e.example)
+.env.e2e
